@@ -211,8 +211,8 @@ table{border-collapse:collapse}td,th{padding:4px 9px;border-bottom:1px solid #4a
   <div id="skillBar" class="hudPanel">
     <button class="skill" id="skAtk"><span class="key">␣</span><span class="ic">⚔️</span><span class="lb">Επίθεση</span><span class="cd"></span></button>
     <button class="skill" id="sk1"><span class="key">1</span><span class="ic">💥</span><span class="lb">Χτύπημα</span><span class="cd"></span></button>
-    <button class="skill" id="sk2"><span class="key">2</span><span class="ic">🔥</span><span class="lb">Δύναμη</span><span class="cd"></span></button>
-    <button class="skill" id="skHeal"><span class="key">3</span><span class="ic">💚</span><span class="lb">Θεραπεία</span><span class="cd"></span></button>
+    <button class="skill" id="sk2"><span class="key">2/F1</span><span class="ic">🔥</span><span class="lb">Power Strike</span><span class="cd"></span></button>
+    <button class="skill" id="skHeal"><span class="key">3/F2</span><span class="ic">💚</span><span class="lb">Battle Heal</span><span class="cd"></span></button>
     <button class="skill" id="skPot"><span class="key">Q</span><span class="ic">🧪</span><span class="lb" id="potLb">Φίλτρο</span><span class="cd"></span></button>
   </div>
   <div id="sideMenu">
@@ -222,6 +222,7 @@ table{border-collapse:collapse}td,th{padding:4px 9px;border-bottom:1px solid #4a
     <button class="menuBtn" data-sec="guildSec"><span class="ic">🏰</span>Guild</button>
     <button class="menuBtn" data-sec="guildSec"><span class="ic">🏆</span>Top</button>
     <button class="menuBtn" id="chatToggle"><span class="ic">💬</span>Chat</button>
+    <button class="menuBtn" id="autoBtn"><span class="ic">🤖</span>AUTO</button>
   </div>
   <div id="drawer" class="hudPanel">
     <section class="drawerSec" id="shopSec">
@@ -398,8 +399,8 @@ socket.on('enchantResult',d=>{
   addChat('Enchant',enchantFxOk?'✨ Το όπλο έγινε +'+d.enchant+'!':'💥 Απέτυχε, έπεσε στο +'+d.enchant);
   if(me){me.enchant=d.enchant;if(d.scrolls!=null)me.scrolls=d.scrolls;updateHud();}
 });
-let mp=100;
-function maxMp(){return 100+((me&&me.level)||1)*12;}
+let mp=100; // display value; server is authoritative (syncs via updatePlayers)
+function maxMp(){return (me&&me.maxMp)||(100+30*(((me&&me.level)||1)-1));} // Unity: 100 +30/level
 function updateHud(){
   if(!me)return;
   $('portrait').textContent=me.class==='Mage'?'🔮':me.class==='Archer'?'🏹':'🗡️';
@@ -407,6 +408,7 @@ function updateHud(){
   const hpPct=Math.max(0,Math.min(100,100*me.hp/me.maxHp));
   $('hpFill').style.width=hpPct+'%';
   $('hpTxt').textContent='HP '+Math.max(0,Math.round(me.hp))+' / '+me.maxHp;
+  if(me.mp!=null)mp=me.mp;
   mp=Math.min(mp,maxMp());
   $('mpFill').style.width=(100*mp/maxMp())+'%';
   $('mpTxt').textContent='MP '+Math.floor(mp)+' / '+maxMp();
@@ -460,7 +462,9 @@ addEventListener('keydown',e=>{
   if(e.key===' '){e.preventDefault();useSkill('atk');}
   else if(e.key==='1')useSkill('s1');
   else if(e.key==='2')useSkill('s2');
-  else if(e.key==='3')useSkill('heal');
+  else if(e.key==='3'||e.key==='F2'){e.preventDefault();useSkill('heal');}
+  else if(e.key==='F1'){e.preventDefault();useSkill('s2');}
+  else if(e.key==='Escape'){target=null;moveTarget=null;autoAtk=false;addChat('Σύστημα','Στόχος ακυρώθηκε (ESC).');}
   else if(e.key.toLowerCase()==='q')useSkill('pot');
   else if(e.key.toLowerCase()==='r')socket.emit('toggleMount');
   else if(e.key.toLowerCase()==='t')socket.emit('teleport',{where:e.shiftKey?'boss':'city'});
@@ -489,7 +493,7 @@ const RANGE={Fighter:60,Mage:150,Archer:180};
 const BASE_DMG={Fighter:20,Mage:30,Archer:18};
 function getDmg(skill){if(!me)return 0;
   const b=(BASE_DMG[me.class]||20)+((RACE_INFO[me.race]||{}).dmg||0)+(me.weapon||0)*5+(me.enchant||0)*5+(me.level||1)*2;
-  return skill===2?b*2:b;}
+  return skill===2?b*2+15:b;} // Power Strike
 let target=null; // {kind:'monster'|'player'|'castle',id}
 const fx=[]; // floating hit effects {x,y,t0,text,col}
 function targetObj(){
@@ -532,15 +536,20 @@ function attack(skill){
   return false;
 }
 const SKILLS={atk:{cd:650,mp:0,el:'skAtk',fn:()=>attack(1)},
-  s1:{cd:1400,mp:6,el:'sk1',fn:()=>attack(1)},
-  s2:{cd:5000,mp:28,el:'sk2',fn:()=>attack(2)},
-  heal:{cd:6000,mp:20,el:'skHeal',fn:()=>socket.emit('heal')},
+  s1:{cd:1400,mp:0,el:'sk1',fn:()=>attack(1)},
+  s2:{cd:3000,mp:20,el:'sk2',fn:()=>attack(2)},   // F1 Power Strike: 20 MP (Unity)
+  heal:{cd:4000,mp:25,el:'skHeal',fn:()=>socket.emit('heal')}, // F2 Battle Heal: 25 MP, +80 HP
   pot:{cd:3000,mp:0,el:'skPot',fn:()=>socket.emit('usePotion')}};
 const cdUntil={};
 function useSkill(k){
   if(!me)return;const sk=SKILLS[k],now=performance.now();
   if(now<(cdUntil[k]||0))return;
-  if(mp<sk.mp){addChat('Σύστημα','Δεν έχεις αρκετό MP!');return;}
+  if(mp<sk.mp){addChat('Σύστημα','Δεν έχεις αρκετό MP! Χρειάζεσαι '+sk.mp+' MP.');return;}
+  if(k==='s2'){const t=targetObj();
+    const range=(RANGE[me.class]||60)+25+(target&&target.kind==='castle'?170:0);
+    if(!t||Math.hypot(t.x-me.x,t.y-me.y)>range){
+      addChat('Σύστημα','🔥 Power Strike: διάλεξε στόχο και πλησίασέ τον πρώτα (F1).');return;}}
+  if(k==='heal'&&me.hp>=me.maxHp){addChat('Σύστημα','Η ζωή σου είναι γεμάτη!');return;}
   mp-=sk.mp;cdUntil[k]=now+sk.cd;sk.fn();updateHud();
 }
 function updateSkillCds(now){
@@ -553,6 +562,13 @@ $('sk1').onclick=()=>useSkill('s1');
 $('sk2').onclick=()=>useSkill('s2');
 $('skHeal').onclick=()=>useSkill('heal');
 $('skPot').onclick=()=>useSkill('pot');
+// Auto-Hunt (Unity Ultimate): nearest monster, auto Power Strike MP>=40,
+// auto potion under 40% HP. Manual joystick/keys override movement.
+let autoHunt=false,autoPotAt=0;
+$('autoBtn').onclick=()=>{autoHunt=!autoHunt;
+  $('autoBtn').classList.toggle('on',autoHunt);
+  addChat('Σύστημα',autoHunt?'🤖 Auto-Hunt ON: κυνηγάει το κοντινότερο τέρας.':'🤖 Auto-Hunt OFF.');
+  if(!autoHunt){target=null;moveTarget=null;autoAtk=false;}};
 // Virtual joystick (touch + mouse)
 (function(){
   const joy=$('joy'),stick=$('stick');let active=false;
@@ -623,7 +639,21 @@ let lastT=performance.now(),lastSend=0;
 function stepMovement(now){
   const dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
   if(!me)return;
-  mp=Math.min(maxMp(),mp+dt*9);
+  mp=Math.min(maxMp(),mp+dt*2.5); // MP regen 5 MP / 2s (Unity)
+  if(autoHunt){
+    if(me.hp<me.maxHp*0.4&&me.potions>0&&now>autoPotAt){autoPotAt=now+3000;useSkill('pot');}
+    const list=me.zone==='dungeon'?[...dungeonMonsters,dungeonBoss]:[...monsters,boss];
+    let best=null,bd=1e9;
+    list.forEach(m=>{if(m&&m.alive){const d=Math.hypot(m.x-me.x,m.y-me.y);if(d<bd){bd=d;best=m;}}});
+    if(best){
+      target={kind:'monster',id:best.id};
+      const range=(RANGE[me.class]||60)+18;
+      if(bd<=range){
+        moveTarget=null;autoAtk=false;
+        if(mp>=40)useSkill('s2'); else useSkill('atk');
+      }else{moveTarget={x:best.x,y:best.y};autoAtk=false;}
+    }
+  }
   let ix=joyVec.x,iy=joyVec.y;
   if(keys['a']||keys['arrowleft'])ix-=1;
   if(keys['d']||keys['arrowright'])ix+=1;
