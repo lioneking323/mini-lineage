@@ -103,6 +103,13 @@ let dungeonMonsters = [
   makeMonster('d2', 'Σκοτεινός Ιππότης', 520, 240, 380, 18, 140, 90, 9),
   makeMonster('d3', 'Φάντασμα', 720, 170, 300, 16, 120, 75, 8),
 ];
+let drops = []; let dropSeq = 0; // ground drops {id,x,y,zone,kind,amount,name}
+function spawnDrop(x, y, zone, kind, amount, name) {
+  const d = { id: 'drop' + (++dropSeq), x, y, zone, kind, amount, name };
+  drops.push(d); io.emit('dropSpawn', d);
+  setTimeout(() => { drops = drops.filter(q => q.id !== d.id); io.emit('dropRemove', { id: d.id }); }, 120000);
+  return d;
+}
 let boss = makeMonster('BOSS', 'Δράκος', 900, 300, 3000, 30, 600, 500, 10);
 let dungeonBoss = makeMonster('DBOSS', 'Άρχοντας του Σκότους', 850, 250, 4000, 36, 900, 800, 15);
 
@@ -116,7 +123,9 @@ function publicPlayer(p) {
     mp: Math.round(p.mp ?? maxMpFor(p.level)), maxMp: maxMpFor(p.level), gold: p.gold, guild: p.guild, color: p.color,
     weapon: p.weapon, armor: p.armor, pet: p.pet, mount: p.mount, mounted: p.mounted,
     potions: p.potions, zone: p.zone, quest: p.quest, questKills: p.questKills,
-    enchant: p.enchant || 0, scrolls: p.scrolls || 0, party: p.party || null };
+    enchant: p.enchant || 0, scrolls: p.scrolls || 0, party: p.party || null,
+    karma: p.karma || 0, pkCount: p.pkCount || 0,
+    pvpFlag: Math.max(0, Math.ceil(((p.pvpFlagUntil || 0) - Date.now()) / 1000)) };
 }
 function broadcastPlayers() { io.emit('updatePlayers', Object.values(players).map(publicPlayer)); }
 function broadcastMonsters() {
@@ -168,6 +177,7 @@ async function savePlayer(p) {
     Object.assign(user, { class: p.class, race: raceOf(p.race), level: p.level, xp: p.xp, gold: p.gold, hp: p.hp,
       maxHp: p.maxHp, mp: Math.round(p.mp ?? maxMpFor(p.level)), weapon: p.weapon, armor: p.armor, pet: p.pet,
       mount: p.mount, enchant: p.enchant || 0, scrolls: p.scrolls || 0, sp: p.sp || 0,
+      karma: p.karma || 0, pkCount: p.pkCount || 0,
       potions: p.potions, guild: p.guild, quest: p.quest, questKills: p.questKills,
       x: p.x, y: p.y, color: p.color });
     await saveUser(user);
@@ -176,15 +186,18 @@ async function savePlayer(p) {
 function hurtPlayer(p, dmg) {
   const reduced = Math.max(1, Math.round(dmg * (1 - Math.min(0.6, (p.armor || 0) * 0.08))));
   p.hp -= reduced;
-  if (p.hp <= 0) { // respawn in safe city
+  if (p.hp <= 0) { // death -> respawn in safe city
     p.hp = p.maxHp; p.x = 150; p.y = 250; p.zone = 'world'; p.gold = Math.max(0, p.gold - 10);
     io.to(p.id).emit('chat', { name: 'Σύστημα', msg: 'Πέθανες! Ξαναγεννήθηκες στην πόλη (-10 χρυσά).' });
+    return true; // died (for PvP PK check)
   }
+  return false;
 }
+const isWhiteName = (q) => !(q.karma > 0) && !((q.pvpFlagUntil || 0) > Date.now());
 
 // ---------- Socket ----------
 io.on('connection', (socket) => {
-  socket.emit('init', { monsters, dungeonMonsters, boss, dungeonBoss, castle, gameTime, weather,
+  socket.emit('init', { monsters, dungeonMonsters, boss, dungeonBoss, castle, gameTime, weather, drops,
     players: Object.values(players).map(publicPlayer) });
 
   socket.on('join', async (data) => {
@@ -207,7 +220,7 @@ io.on('connection', (socket) => {
         const startHp = 200 + RACES[race].hp;
         user = { name, password: hash(password), class: cls, race, level: 1, xp: 0, sp: 0, gold: 100,
           hp: startHp, maxHp: startHp, mp: 100, weapon: 0, armor: 0, pet: false, mount: false, enchant: 0, scrolls: 1, potions: 3,
-          guild: null, quest: 0, questKills: 0, x: 150, y: 250, color };
+          guild: null, quest: 0, questKills: 0, x: 150, y: 250, color, karma: 0, pkCount: 0 };
         await saveUser(user);
       }
       const p = { id: socket.id, name: user.name, class: user.class || cls, race: raceOf(user.race || race), color: user.color || color,
@@ -219,6 +232,7 @@ io.on('connection', (socket) => {
         mounted: false, potions: user.potions ?? 3, guild: user.guild || null,
         quest: user.quest || 0, questKills: user.questKills || 0, zone: 'world',
         enchant: user.enchant || 0, scrolls: user.scrolls ?? 0, party: null, lastMove: Date.now(),
+        karma: user.karma || 0, pkCount: user.pkCount || 0, pvpFlagUntil: 0,
         nextPowerStrike: 0, nextBattleHeal: 0 };
       players[socket.id] = p;
       socket.emit('loginOk', publicPlayer(p));
@@ -326,7 +340,20 @@ io.on('connection', (socket) => {
       return socket.emit('chat', { name: 'Σύστημα', msg: 'Ασφαλής ζώνη πόλης: όχι PvP εδώ!' });
     if (dist(p, target) > (RANGE[p.class] || 60) + 20) return;
     if (data.skill === 2 && !spendMp(p, SKILL_MP.powerStrike, 'nextPowerStrike', 3000, 'Power Strike')) return;
-    hurtPlayer(target, serverDmg(p, data.skill));
+    // PvP/PK (Unity final): hit a white-name player -> purple flag 30s;
+    // kill an innocent -> PK +1, Karma +120, red name.
+    const victimWhite = isWhiteName(target);
+    if (victimWhite) p.pvpFlagUntil = Date.now() + 30000;
+    const died = hurtPlayer(target, serverDmg(p, data.skill));
+    if (died && victimWhite) {
+      p.pkCount = (p.pkCount || 0) + 1;
+      p.karma = (p.karma || 0) + 120;
+      p.pvpFlagUntil = 0;
+      io.emit('chat', { name: 'Σύστημα', msg: '🔴 PK! ' + p.name + ' σκότωσε τον/την ' + target.name + ' (PK ' + p.pkCount + ', Karma ' + p.karma + ')' });
+    } else if (died) {
+      io.emit('chat', { name: 'Σύστημα', msg: '⚔️ ' + p.name + ' νίκησε τον/την ' + target.name + ' σε PvP!' });
+    }
+    savePlayer(p); savePlayer(target);
     broadcastPlayers();
   });
 
@@ -353,15 +380,37 @@ io.on('connection', (socket) => {
     m.hp -= dmg;
     if (m.hp <= 0) {
       m.alive = false; const xpGot = gainXp(p, m, socket);
+      if ((p.karma || 0) > 0) { p.karma = Math.max(0, p.karma - 30); // monster kills burn Karma
+        socket.emit('chat', { name: 'Σύστημα', msg: '🕊️ Karma -30 (τώρα ' + p.karma + ')' }); }
       p.questKills++;
       if (p.questKills >= 5) { p.quest++; p.questKills = 0; p.gold += 100;
         socket.emit('chat', { name: 'Σύστημα', msg: '✅ Αποστολή ολοκληρώθηκε! +100 χρυσά.' }); }
       io.emit('chat', { name: 'Σύστημα', msg: p.name + ' σκότωσε: ' + m.name + ' Lv.' + (m.level || 1) + ' (+' + xpGot + ' XP, +' + m.gold + ' χρυσά)' });
+      if (kind === 'boss' || kind === 'dboss') {
+        spawnDrop(m.x, m.y, p.zone, 'weapon', 1, '🗡️ Dragon Slayer (+1 όπλο)');
+        io.emit('chat', { name: 'Σύστημα', msg: '🎁 Έπεσε Dragon Slayer! Πήγαινε πάνω του να το πάρεις!' });
+      } else if (Math.random() < 0.18) {
+        if (Math.random() < 0.5) spawnDrop(m.x, m.y, p.zone, 'potion', 1, '🧪 Φίλτρο HP');
+        else spawnDrop(m.x, m.y, p.zone, 'gold', 50 + Math.floor(Math.random() * 100), '💰 Χρυσά');
+      }
       if (kind === 'boss') io.emit('bossDead', { killer: p.name });
       const respawnMs = (kind === 'boss' || kind === 'dboss') ? 120000 : 5000; // Unity respawn 5s (boss slower)
       setTimeout(() => { m.hp = m.maxHp; m.alive = true; if (kind === 'boss') io.emit('bossSpawn', boss); broadcastMonsters(); }, respawnMs);
     }
     broadcastMonsters(); broadcastPlayers();
+  });
+
+  socket.on('pickupDrop', (data) => {
+    const p = players[socket.id]; if (!p || !data) return;
+    const d = drops.find(q => q.id === String(data.id || ''));
+    if (!d || d.zone !== p.zone || dist(p, d) > 70) return;
+    drops = drops.filter(q => q.id !== d.id);
+    io.emit('dropRemove', { id: d.id });
+    if (d.kind === 'weapon') { p.weapon = (p.weapon || 0) + d.amount; }
+    else if (d.kind === 'potion') { p.potions += d.amount; }
+    else if (d.kind === 'gold') { p.gold += d.amount; }
+    socket.emit('chat', { name: 'Σύστημα', msg: '🎁 Πήρες: ' + d.name + (d.kind === 'gold' ? ' +' + d.amount : '') });
+    savePlayer(p); broadcastPlayers();
   });
 
   socket.on('heal', () => { // Battle Heal (Unity F2): 25 MP, +80 HP
