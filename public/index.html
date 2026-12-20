@@ -12,15 +12,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0e18;color:#fff;
 #login{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;
  justify-content:center;padding:14px;overflow-y:auto;
  background:
-  radial-gradient(ellipse 90% 55% at 50% 108%,rgba(255,150,50,.35),transparent 60%),
-  radial-gradient(ellipse 60% 40% at 80% 0%,rgba(120,90,255,.35),transparent 65%),
-  linear-gradient(180deg,#131a3a 0%,#2a2150 42%,#4a2c50 68%,#1a1226 100%)}
+  radial-gradient(ellipse 55% 42% at 50% 30%,rgba(255,190,60,.20),transparent 65%),
+  radial-gradient(ellipse 90% 55% at 50% 108%,rgba(255,130,30,.30),transparent 60%),
+  radial-gradient(ellipse 60% 40% at 82% 0%,rgba(90,70,200,.28),transparent 65%),
+  linear-gradient(180deg,#070912 0%,#141126 40%,#2a1830 68%,#0a0614 100%)}
 #login:before{content:"";position:absolute;inset:auto 0 0 0;height:34vh;pointer-events:none;
  background:linear-gradient(180deg,transparent,rgba(5,5,15,.9)),
   repeating-linear-gradient(90deg,transparent 0 46px,rgba(10,10,26,.85) 46px 74px,transparent 74px 120px);
  clip-path:polygon(0 62%,4% 62%,4% 30%,7% 30%,7% 52%,13% 52%,13% 18%,16% 6%,19% 18%,19% 55%,27% 55%,27% 38%,33% 38%,33% 60%,42% 60%,42% 26%,46% 12%,50% 26%,50% 58%,58% 58%,58% 34%,64% 34%,64% 56%,72% 56%,72% 20%,75% 8%,78% 20%,78% 54%,86% 54%,86% 40%,92% 40%,92% 62%,100% 62%,100% 100%,0 100%)}
 #login h1{font-size:clamp(38px,9vw,64px);margin:0;letter-spacing:6px;color:#ffd54f;z-index:1;
  text-shadow:0 0 24px rgba(255,170,0,.65),0 3px 0 #7a4d00,0 6px 14px #000}
+#login .xpTitle{z-index:1;font-size:clamp(17px,4.5vw,27px);font-weight:700;letter-spacing:9px;color:#ffd54f;margin:0 0 10px;text-shadow:0 0 18px rgba(255,180,0,.8),0 2px 0 #7a4d00,0 4px 10px #000}
 #login .sub{color:#d8ccff;letter-spacing:3px;margin:2px 0 14px;z-index:1;text-shadow:0 2px 6px #000}
 #loginCard{z-index:1;width:min(560px,96vw);background:rgba(16,14,34,.88);border:2px solid #b8860b;
  border-radius:16px;padding:16px 18px;box-shadow:0 0 0 3px rgba(0,0,0,.55),0 18px 50px rgba(0,0,0,.8),inset 0 0 40px rgba(90,60,180,.25)}
@@ -30,7 +32,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0e18;color:#fff;
 #classRow{display:flex;gap:10px;margin:10px 0}
 .classBtn{flex:1;background:linear-gradient(180deg,#2b2450,#171233);color:#e8ddff;cursor:pointer;
  border:2px solid #5b4a8a;border-radius:12px;padding:8px 4px 6px;font-family:inherit;font-size:15px}
-.classBtn canvas{display:block;margin:0 auto}
+.classBtn canvas{display:block;margin:0 auto;width:100%;height:auto;max-width:150px}
+#raceRow{display:flex;gap:6px;margin:8px 0}
+.raceBtn{flex:1;background:linear-gradient(180deg,#241d45,#14102c);color:#e8ddff;cursor:pointer;
+ border:2px solid #5b4a8a;border-radius:10px;padding:7px 2px;font-family:inherit;font-size:13px;line-height:1.25}
+.raceBtn small{display:block;font-size:10.5px;color:#b9a8e8}
+.raceBtn.sel{border-color:#ffd54f;background:linear-gradient(180deg,#5a4310,#2b1f08);box-shadow:0 0 14px rgba(255,200,60,.55);color:#ffe9b0}
 .classBtn.sel{border-color:#ffd54f;background:linear-gradient(180deg,#5a4310,#2b1f08);
  box-shadow:0 0 16px rgba(255,200,60,.55);color:#ffe9b0}
 #playBtn{width:100%;padding:15px;font-size:20px;font-weight:700;letter-spacing:2px;cursor:pointer;
@@ -79,7 +86,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0e18;color:#fff;
 .partyMember{padding:4px 9px;font-size:12px;min-width:150px}
 .partyMember .barWrap{height:10px}
 /* skill bar bottom-center */
-#skillBar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:7;
+#skillBar{position:absolute;bottom:36px;left:50%;transform:translateX(-50%);z-index:7;
  display:flex;gap:7px;padding:7px}
 .skill{position:relative;width:58px;height:58px;border-radius:12px;cursor:pointer;overflow:hidden;
  border:2px solid #b8860b;color:#fff;font-family:inherit;
@@ -92,20 +99,20 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0e18;color:#fff;
 .skill .key{position:absolute;top:2px;left:5px;font-size:10px;color:#ffd54f;font-weight:700}
 .skill:active{border-color:#ffe082}
 /* joystick bottom-left */
-#joy{position:absolute;left:16px;bottom:18px;width:124px;height:124px;border-radius:50%;z-index:7;
+#joy{position:absolute;left:16px;bottom:42px;width:124px;height:124px;border-radius:50%;z-index:7;
  background:radial-gradient(circle,rgba(255,255,255,.10),rgba(20,16,44,.45));
  border:2px solid rgba(255,213,79,.55);touch-action:none}
 #stick{position:absolute;left:38px;top:38px;width:48px;height:48px;border-radius:50%;
  background:radial-gradient(circle at 35% 30%,#ffe082,#b8860b 75%);box-shadow:0 4px 12px rgba(0,0,0,.6)}
 /* side menu right */
-#sideMenu{position:absolute;right:8px;bottom:92px;z-index:7;display:flex;flex-direction:column;gap:6px}
+#sideMenu{position:absolute;right:8px;bottom:118px;z-index:7;display:flex;flex-direction:column;gap:6px}
 .menuBtn{width:56px;height:52px;border-radius:12px;cursor:pointer;color:#ffe9b0;font-family:inherit;
  border:2px solid #8a6d2f;background:linear-gradient(180deg,rgba(43,36,80,.92),rgba(18,14,40,.92));
  display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px}
 .menuBtn .ic{font-size:20px;line-height:1.1}
 .menuBtn.on{border-color:#ffd54f;box-shadow:0 0 12px rgba(255,200,60,.6)}
 /* drawer panels */
-#drawer{position:absolute;right:72px;bottom:92px;z-index:8;width:min(340px,86vw);max-height:72vh;
+#drawer{position:absolute;right:72px;bottom:118px;z-index:8;width:min(340px,86vw);max-height:72vh;
  overflow-y:auto;padding:12px 14px;display:none}
 #drawer h3{margin:2px 0 8px;color:#ffd54f;font-size:16px}
 #drawer .btn{background:linear-gradient(180deg,#3a2f6b,#1d1740);color:#ffe9b0;border:1.5px solid #8a6d2f;
@@ -116,11 +123,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0e18;color:#fff;
 .drawerSec{display:none}.drawerSec.on{display:block}
 table{border-collapse:collapse}td,th{padding:4px 9px;border-bottom:1px solid #4a3d85;text-align:left;font-size:14px}
 /* chat bottom-left above joystick */
-#chatBox{position:absolute;left:8px;bottom:152px;z-index:6;width:min(330px,62vw);padding:7px 10px}
+#chatBox{position:absolute;left:8px;bottom:178px;z-index:6;width:min(330px,62vw);padding:7px 10px}
 #chatLog{height:96px;overflow-y:auto;font-size:13px;line-height:1.45;text-shadow:0 1px 2px #000}
 #chatInput{width:100%;margin-top:5px;padding:8px;border-radius:8px;border:1px solid #8a6d2f;
  background:rgba(8,6,20,.9);color:#fff;font-size:14px}
 #enchantFlash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .45s;z-index:5}
+/* L2-style full-width XP bar at the very bottom */
+#xpBarBottom{position:absolute;left:0;right:0;bottom:0;height:26px;z-index:9;pointer-events:none;
+ display:flex;align-items:stretch;background:linear-gradient(180deg,rgba(28,22,10,.96),rgba(8,6,16,.98));
+ border-top:2px solid #b8860b;box-shadow:0 -4px 18px rgba(0,0,0,.65)}
+#xpLv{flex:none;display:flex;align-items:center;padding:0 12px;font-weight:700;color:#2b1a00;
+ background:linear-gradient(180deg,#ffe082,#ffb300 60%,#e65100);letter-spacing:1px;
+ text-shadow:0 1px 0 rgba(255,255,255,.5);border-right:2px solid #7a4d00}
+#xpTrack{position:relative;flex:1;background:rgba(0,0,0,.8);overflow:hidden}
+#xpTrack:before{content:"";position:absolute;inset:0;z-index:2;
+ background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(0,0,0,.65) calc(10% - 1px) 10%)}
+#xpFillBottom{position:absolute;inset:0;width:0%;transition:width .35s;
+ background:linear-gradient(180deg,#fff59d,#ffd54f 38%,#ff8f00 72%,#bf360c);
+ box-shadow:0 0 14px rgba(255,180,0,.75)}
+#xpTxt{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;
+ font-size:13px;font-weight:700;letter-spacing:1.5px;color:#fff8e1;text-shadow:0 1px 3px #000,0 0 8px rgba(255,170,0,.7)}
 #rotateHint{display:none;position:absolute;inset:auto 0 46% 0;z-index:9;text-align:center;
  font-size:17px;color:#ffe9b0;text-shadow:0 2px 8px #000;pointer-events:none}
 @media(orientation:portrait){#rotateHint{display:block}
@@ -135,14 +157,21 @@ table{border-collapse:collapse}td,th{padding:4px 9px;border-bottom:1px solid #4a
 <div id="login">
   <h1>AETHERIA</h1>
   <div class="sub">⚔ MMORPG · ONLINE ΚΟΣΜΟΣ ⚔</div>
+  <div class="xpTitle">✦ XP LEVELING ✦</div>
   <div class="sub" style="font-size:13px;letter-spacing:1px;margin-top:-8px">👥 Πολλοί παίκτες online · 🏰 Guild &amp; Πολιορκία Κάστρου · 👥 Party · 🚪 Dungeon · 🐉 Boss · 📜 Αποστολές · 🏆 Κατάταξη · ✨ Enchant</div>
   <div id="loginCard">
     <input id="nameIn" maxlength="16" placeholder="Όνομα ήρωα" autocomplete="username">
     <input id="passIn" type="password" maxlength="64" placeholder="Κωδικός" autocomplete="current-password">
+    <div id="raceRow">
+      <button class="raceBtn sel" data-race="human">🧑 Άνθρωπος<small>Human · ισορροπημένος</small></button>
+      <button class="raceBtn" data-race="elf">🧝 Ξωτικό<small>Elf · γρήγορο, θεραπεία+</small></button>
+      <button class="raceBtn" data-race="darkelf">🌑 Σκοτεινό Ξωτικό<small>Dark Elf · ζημιά+</small></button>
+      <button class="raceBtn" data-race="orc">👹 Ορκ<small>Orc · HP+, ζημιά+, αργό</small></button>
+    </div>
     <div id="classRow">
-      <button class="classBtn sel" data-cls="Fighter"><canvas class="clsPreview" data-cls="Fighter" width="104" height="118"></canvas>🗡️ Μαχητής</button>
-      <button class="classBtn" data-cls="Mage"><canvas class="clsPreview" data-cls="Mage" width="104" height="118"></canvas>🔮 Μάγος</button>
-      <button class="classBtn" data-cls="Archer"><canvas class="clsPreview" data-cls="Archer" width="104" height="118"></canvas>🏹 Τοξότρια</button>
+      <button class="classBtn sel" data-cls="Fighter"><canvas class="clsPreview" data-cls="Fighter" width="150" height="170"></canvas>🗡️ Μαχητής</button>
+      <button class="classBtn" data-cls="Mage"><canvas class="clsPreview" data-cls="Mage" width="150" height="170"></canvas>🔮 Μάγος</button>
+      <button class="classBtn" data-cls="Archer"><canvas class="clsPreview" data-cls="Archer" width="150" height="170"></canvas>🏹 Τοξότρια</button>
     </div>
     <div id="err"></div>
     <button id="playBtn">▶ ΠΑΙΞΕ ONLINE</button>
@@ -160,7 +189,6 @@ table{border-collapse:collapse}td,th{padding:4px 9px;border-bottom:1px solid #4a
       <div id="pfName">Ήρωας</div>
       <div class="barWrap"><div class="barFill" id="hpFill"></div><div class="barTxt" id="hpTxt"></div></div>
       <div class="barWrap"><div class="barFill" id="mpFill"></div><div class="barTxt" id="mpTxt"></div></div>
-      <div class="barWrap xp"><div class="barFill" id="xpFill"></div></div>
       <div id="pfGold"></div>
     </div>
   </div>
@@ -179,6 +207,7 @@ table{border-collapse:collapse}td,th{padding:4px 9px;border-bottom:1px solid #4a
     <input id="chatInput" maxlength="200" placeholder="Chat… (/g = guild)">
   </div>
   <div id="joy"><div id="stick"></div></div>
+  <div id="xpBarBottom"><div id="xpLv">Lv. 1</div><div id="xpTrack"><div id="xpFillBottom"></div><div id="xpTxt">XP 0%</div></div></div>
   <div id="skillBar" class="hudPanel">
     <button class="skill" id="skAtk"><span class="key">␣</span><span class="ic">⚔️</span><span class="lb">Επίθεση</span><span class="cd"></span></button>
     <button class="skill" id="sk1"><span class="key">1</span><span class="ic">💥</span><span class="lb">Χτύπημα</span><span class="cd"></span></button>
@@ -249,12 +278,18 @@ table{border-collapse:collapse}td,th{padding:4px 9px;border-bottom:1px solid #4a
 const $=id=>document.getElementById(id);
 const cv=$('cv');let ctx=cv.getContext('2d');
 const socket=io();
-let me=null,myId=null,selClass='Fighter';
+let me=null,myId=null,selClass='Fighter',selRace='human';
+const RACE_INFO={human:{label:'Άνθρωπος',dmg:0,speed:1},elf:{label:'Ξωτικό',dmg:0,speed:1.15},
+ darkelf:{label:'Σκοτεινό Ξωτικό',dmg:6,speed:1.05},orc:{label:'Ορκ',dmg:5,speed:0.88}};
+const raceLabel=r=>(RACE_INFO[r]||RACE_INFO.human).label;
 let players={},monsters=[],dungeonMonsters=[],boss=null,dungeonBoss=null,castle=null;
 let gameTime=12,weather='clear';
 const keys={},anim={};
 const COLORS=['#ffd54f','#4fc3f7','#ef5350','#81c784','#ba68c8','#ffb74d','#ffffff','#90a4ae'];
 const safeColor=c=>COLORS.includes(c)?c:'#ffd54f';
+document.querySelectorAll('.raceBtn').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.raceBtn').forEach(x=>x.classList.remove('sel'));
+  b.classList.add('sel');selRace=b.dataset.race;});
 document.querySelectorAll('.classBtn').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.classBtn').forEach(x=>x.classList.remove('sel'));
   b.classList.add('sel');selClass=b.dataset.cls;});
@@ -263,7 +298,7 @@ $('playBtn').onclick=()=>{
   if(name.length<2)return $('err').textContent='Βάλε όνομα.';
   if(password.length<3)return $('err').textContent='Βάλε κωδικό 3+ χαρακτήρες.';
   $('err').textContent='Σύνδεση…';
-  socket.emit('join',{name,password,class:selClass,color:COLORS[Math.floor(Math.random()*COLORS.length)]});
+  socket.emit('join',{name,password,class:selClass,race:selRace,color:COLORS[Math.floor(Math.random()*COLORS.length)]});
 };
 socket.on('loginError',m=>$('err').textContent=m);
 socket.on('loginOk',p=>{me=p;myId=p.id;$('login').style.display='none';$('game').style.display='block';resize();cam.x=p.x;cam.y=p.y;
@@ -339,6 +374,19 @@ socket.on('partyUpdate',d=>{
   });
 });
 let enchantFxUntil=0,enchantFxOk=true;
+let levelFxUntil=0;
+socket.on('xpGain',d=>{
+  if(!me||!d||!d.amount)return;
+  fx.push({x:me.x,y:me.y-92,t0:performance.now(),text:'+'+d.amount+' XP',col:'#ffd54f',big:true});
+});
+socket.on('levelUp',d=>{
+  if(!me)return;
+  if(d){me.level=d.level;me.sp=d.sp;me.xp=d.xp;me.xpNext=d.xpNext;}
+  levelFxUntil=performance.now()+2600;
+  fx.push({x:me.x,y:me.y-118,t0:performance.now(),text:'⭐ LEVEL UP! Lv.'+me.level,col:'#ffe082',big:true});
+  addChat('Σύστημα','⭐ LEVEL UP! Έφτασες επίπεδο '+me.level+' (+10 SP)');
+  updateHud();
+});
 socket.on('enchantResult',d=>{
   enchantFxOk=!!(d&&d.success);enchantFxUntil=performance.now()+900;
   const f=$('enchantFlash');
@@ -354,15 +402,19 @@ function maxMp(){return 100+((me&&me.level)||1)*12;}
 function updateHud(){
   if(!me)return;
   $('portrait').textContent=me.class==='Mage'?'🔮':me.class==='Archer'?'🏹':'🗡️';
-  $('pfName').textContent=me.name+'  ·  Επ. '+me.level+(me.guild?'  ['+me.guild+']':'');
+  $('pfName').textContent=me.name+'  ·  '+raceLabel(me.race)+'  ·  Επ. '+me.level+(me.guild?'  ['+me.guild+']':'');
   const hpPct=Math.max(0,Math.min(100,100*me.hp/me.maxHp));
   $('hpFill').style.width=hpPct+'%';
   $('hpTxt').textContent='HP '+Math.max(0,Math.round(me.hp))+' / '+me.maxHp;
   mp=Math.min(mp,maxMp());
   $('mpFill').style.width=(100*mp/maxMp())+'%';
   $('mpTxt').textContent='MP '+Math.floor(mp)+' / '+maxMp();
-  $('xpFill').style.width=Math.min(100,100*me.xp/(me.level*100))+'%';
-  $('pfGold').textContent='🪙 '+me.gold+'   🧪 x'+me.potions+'   📜 x'+(me.scrolls||0)+'   ✨ +'+(me.enchant||0);
+  const xpNext=me.xpNext||Math.round(100*Math.pow(me.level,1.5));
+  const xpPct=Math.max(0,Math.min(100,100*(me.xp||0)/xpNext));
+  $('xpFillBottom').style.width=xpPct+'%';
+  $('xpLv').textContent='Lv. '+me.level;
+  $('xpTxt').textContent='XP '+xpPct.toFixed(1)+'%  ·  '+(me.xp||0)+' / '+xpNext+' XP  ·  SP '+(me.sp||0);
+  $('pfGold').textContent='🪙 '+me.gold+'   🧪 x'+me.potions+'   📜 x'+(me.scrolls||0)+'   ✨ +'+(me.enchant||0)+'   ⭐ SP '+(me.sp||0);
   $('potLb').textContent='Φίλτρο x'+me.potions;
   $('questTracker').textContent='';
   const qt=document.createElement('div');
@@ -381,7 +433,7 @@ function updateHud(){
   $('questTracker').appendChild(qt);
   $('bagInfo').textContent='🪙 Χρυσά: '+me.gold+' · 🧪 Φίλτρα: '+me.potions+
     ' · 📜 Scrolls: '+(me.scrolls||0)+' · 🗡️ Όπλο +'+me.weapon+' ✨+'+(me.enchant||0)+
-    ' · 🛡️ Πανοπλία '+me.armor+(me.pet?' · 🐺 Λύκος':'')+(me.mount?' · 🐴 Άλογο':'');
+    ' · ⭐ SP '+(me.sp||0)+' · 🛡️ Πανοπλία '+me.armor+(me.pet?' · 🐺 Λύκος':'')+(me.mount?' · 🐴 Άλογο':'');
   $('enchantInfo').textContent='Όπλο +'+(me.enchant||0)+' · Scrolls: '+(me.scrolls||0);
 }
 function renderPartyFrames(members){
@@ -435,7 +487,7 @@ $('dungBtn').onclick=()=>socket.emit('enterDungeon');
 const RANGE={Fighter:60,Mage:150,Archer:180};
 const BASE_DMG={Fighter:20,Mage:30,Archer:18};
 function getDmg(skill){if(!me)return 0;
-  const b=(BASE_DMG[me.class]||20)+(me.weapon||0)*5+(me.enchant||0)*5+(me.level||1)*2;
+  const b=(BASE_DMG[me.class]||20)+((RACE_INFO[me.race]||{}).dmg||0)+(me.weapon||0)*5+(me.enchant||0)*5+(me.level||1)*2;
   return skill===2?b*2:b;}
 let target=null; // {kind:'monster'|'player'|'castle',id}
 const fx=[]; // floating hit effects {x,y,t0,text,col}
@@ -589,7 +641,7 @@ function stepMovement(now){
   const a=anim[myId];
   if(len>0.01){
     dx/=Math.max(1,len);dy/=Math.max(1,len);
-    const speed=me.mounted?330:175; // ~3px/frame, mounted ~6
+    const speed=(me.mounted?330:175)*((RACE_INFO[me.race]||{}).speed||1); // ~3px/frame, mounted ~6
     me.x=Math.max(20,Math.min(980,me.x+dx*speed*dt));
     me.y=Math.max(20,Math.min(480,me.y+dy*speed*dt));
     if(a){a.dir=dx<-0.1?-1:(dx>0.1?1:a.dir);a.moving=true;}
@@ -747,28 +799,36 @@ function limb(x,y,len,ang,w,col){
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();
   return[ex,ey];
 }
-function drawHero(p,now){
+function drawHero(p,now,opts){
+  opts=opts||{};
   const isMe=p.id===myId;
   const a=animFor(p.id,p.x,p.y,now);
   const x=isMe?p.x:a.rx,y=isMe?p.y:a.ry,dir=a.dir;
-  const moving=a.moving,ph=a.phase;
+  const moving=opts.moving!=null?opts.moving:a.moving,ph=opts.phase!=null?opts.phase:a.phase;
   const swing=moving?Math.sin(ph)*0.75:0;          // leg swing
   const bob=moving?Math.abs(Math.cos(ph))*2.4:Math.sin(now/700+p.x)*0.7;
   const atk=now-(a.attackT||0)<260?(now-a.attackT)/260:0;
-  ctx.save();ctx.translate(x,y);ctx.scale(1.32,1.32);ctx.translate(-x,-y);
+  const HS=opts.scale||1.45;ctx.save();ctx.translate(x,y);ctx.scale(HS,HS);ctx.translate(-x,-y);
   if(p.mounted)drawHorse(x,y,dir,ph,moving);
   const baseY=y-(p.mounted?26:0);
   // shadow
   ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(x,y+3,17,6,0,0,7);ctx.fill();
   const hipY=baseY-22-bob,shY=baseY-42-bob;
   const armorCol=['#6d4c41','#90a4ae','#b0bec5','#ffd54f'][Math.min(3,p.armor||0)];
-  const cloth=p.class==='Mage'?'#5e35b1':p.class==='Archer'?'#2e7d32':'#8e3b2f';
-  ctx.save();ctx.translate(x,0);ctx.scale(dir,1);ctx.translate(-x,0);
+  const race=p.race||'human';
+  const bulk=race==='orc'?1.38:race==='elf'?0.8:race==='darkelf'?0.9:1;
+  const skin=race==='orc'?'#7cb342':race==='darkelf'?'#90a4ae':race==='elf'?'#ffe0bd':'#f2c49b';
+  const hairCol=race==='elf'?'#f9e27d':race==='darkelf'?'#eceff1':race==='orc'?'#212121':'#4e342e';
+  let cloth=p.class==='Mage'?'#5e35b1':p.class==='Archer'?'#2e7d32':'#8e3b2f';
+  if(race==='elf')cloth=p.class==='Mage'?'#7e57c2':'#558b2f';
+  if(race==='darkelf')cloth='#263238';
+  if(race==='orc')cloth='#4e342e';
+  ctx.save();ctx.translate(x,0);ctx.scale(dir*bulk,1);ctx.translate(-x,0);
   // back leg + front leg (alternate steps, knees via two segments)
   [[swing,'#37474f'],[-swing,'#455a64']].forEach(([s,col],i)=>{
     const lift=moving?Math.max(0,Math.cos(ph+(i?Math.PI:0)))*5:0;
-    const knee=limb(x+(i?3:-3),hipY,13,s*0.9,6.5,col);
-    const foot=limb(knee[0],knee[1],12,s*0.35-(moving?0.25:0),5.5,col);
+    const knee=limb(x+(i?3.5:-3.5),hipY,13,s*0.9,8.6,col);
+    const foot=limb(knee[0],knee[1],12,s*0.35-(moving?0.25:0),7.4,col);
     ctx.fillStyle='#263238';ctx.beginPath();
     ctx.ellipse(foot[0]+3,Math.min(baseY-1,foot[1])-lift*0.2,5,3,0,0,7);ctx.fill();});
   // cape
@@ -780,27 +840,45 @@ function drawHero(p,now){
   const tg=ctx.createLinearGradient(x-9,shY,x+9,shY);
   tg.addColorStop(0,cloth);tg.addColorStop(0.5,armorCol);tg.addColorStop(1,cloth);
   ctx.fillStyle=tg;ctx.beginPath();
-  ctx.moveTo(x-8,hipY+3);ctx.lineTo(x-7,shY);ctx.lineTo(x+8,shY);ctx.lineTo(x+9,hipY+3);
+  ctx.moveTo(x-10,hipY+4);ctx.lineTo(x-9,shY-1);ctx.lineTo(x+10,shY-1);ctx.lineTo(x+11,hipY+4);
   ctx.closePath();ctx.fill();
-  ctx.fillStyle=safeColor(p.color);ctx.fillRect(x-8,hipY-2,17,4); // belt
+  // pauldrons + chest emblem + trim (detailed armor, not stick figure)
+  ctx.fillStyle=armorCol;[-10,10].forEach(px=>{ctx.beginPath();ctx.ellipse(x+px,shY+2,6.5,5,0,0,7);ctx.fill();});
+  ctx.strokeStyle='rgba(255,213,79,.85)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(x-9,shY+8);ctx.lineTo(x+10,shY+8);ctx.stroke();
+  ctx.fillStyle='#ffd54f';ctx.beginPath();ctx.arc(x+0.5,shY+13,3.4,0,7);ctx.fill();
+  ctx.fillStyle=cloth;ctx.beginPath();ctx.arc(x+0.5,shY+13,1.7,0,7);ctx.fill();
+  if(p.class==='Mage'){ctx.fillStyle=cloth;ctx.beginPath(); // robe skirt
+    ctx.moveTo(x-10,hipY);ctx.lineTo(x+11,hipY);ctx.lineTo(x+14,baseY-3-bob);ctx.lineTo(x-13,baseY-3-bob);
+    ctx.closePath();ctx.globalAlpha=.92;ctx.fill();ctx.globalAlpha=1;}
+  ctx.fillStyle=safeColor(p.color);ctx.fillRect(x-10,hipY-2,21,4.5); // belt
   // back arm (swings opposite to front leg)
-  limb(x-6,shY+4,15,-swing*0.85,5.5,cloth);
+  limb(x-8,shY+4,15,-swing*0.85,7.6,cloth);
   // head
-  ctx.fillStyle='#f2c49b';ctx.beginPath();ctx.arc(x+1,shY-9,8,0,7);ctx.fill();
-  ctx.fillStyle=p.class==='Mage'?'#ede7f6':'#4e342e';
-  ctx.beginPath();ctx.arc(x,shY-12,8.4,Math.PI*0.95,Math.PI*2.05);ctx.fill();
+  ctx.fillStyle=skin;ctx.beginPath();ctx.arc(x+1,shY-9,9.6,0,7);ctx.fill();
+  if(race==='elf'||race==='darkelf'){ctx.fillStyle=skin; // pointed ears
+    ctx.beginPath();ctx.moveTo(x-8,shY-12);ctx.lineTo(x-17,shY-19);ctx.lineTo(x-7,shY-6);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(x+9,shY-12);ctx.lineTo(x+18,shY-19);ctx.lineTo(x+10,shY-6);ctx.closePath();ctx.fill();}
+  if(race==='orc'){ctx.fillStyle='#fff8e1'; // tusks
+    ctx.beginPath();ctx.moveTo(x+3,shY-2);ctx.lineTo(x+5,shY-9);ctx.lineTo(x+7,shY-2);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(x-5,shY-2);ctx.lineTo(x-3,shY-8);ctx.lineTo(x-1,shY-2);ctx.closePath();ctx.fill();}
+  ctx.fillStyle=p.class==='Mage'&&race==='human'?'#ede7f6':hairCol;
+  ctx.beginPath();ctx.arc(x,shY-12,10,Math.PI*0.95,Math.PI*2.05);ctx.fill();
+  if(race==='elf'||race==='darkelf'){ctx.fillStyle=hairCol; // long hair down the back
+    ctx.fillRect(x-11,shY-14,6,34);ctx.fillRect(x+6,shY-14,5,26);}
+  if(race==='orc'){ctx.fillStyle='#212121';ctx.fillRect(x-3,shY-27,7,12);} // mohawk
   if(p.class==='Mage'){ // pointed hat
     ctx.fillStyle='#4527a0';ctx.beginPath();ctx.moveTo(x-10,shY-14);
     ctx.lineTo(x+2,shY-36);ctx.lineTo(x+11,shY-14);ctx.closePath();ctx.fill();
     ctx.fillStyle='#ffd54f';ctx.beginPath();ctx.arc(x+2,shY-36,2.6,0,7);ctx.fill();}
   else if(p.class==='Archer'){ctx.fillStyle='#1b5e20';ctx.beginPath();
     ctx.arc(x,shY-13,8.6,Math.PI,0);ctx.fill();ctx.fillRect(x-9,shY-14,18,3);}
-  else{ctx.fillStyle='#b0bec5';ctx.beginPath();ctx.arc(x,shY-11,8.8,Math.PI,0);ctx.fill();
+  else{ctx.fillStyle=race==='darkelf'?'#37474f':race==='orc'?'#616161':'#b0bec5';ctx.beginPath();ctx.arc(x,shY-11,8.8,Math.PI,0);ctx.fill();
     ctx.fillStyle='#c62828';ctx.fillRect(x-2,shY-24,4,9);} // helmet plume
   ctx.fillStyle='#263238';ctx.beginPath();ctx.arc(x+5,shY-9,1.4,0,7);ctx.fill(); // eye
   // front arm + weapon (attack swing arc)
   const armAng=atk>0?(-2.2+atk*3.4):swing*0.85-0.25;
-  const hand=limb(x+7,shY+4,15,armAng,5.5,cloth);
+  const hand=limb(x+9,shY+4,15,armAng,7.6,cloth);
   ctx.save();ctx.translate(hand[0],hand[1]);ctx.rotate(armAng+0.5);
   if(p.class==='Mage'){
     ctx.strokeStyle='#6d4c41';ctx.lineWidth=3.4;ctx.beginPath();ctx.moveTo(0,6);ctx.lineTo(0,-30);ctx.stroke();
@@ -830,11 +908,12 @@ function drawHero(p,now){
       ctx.beginPath();ctx.arc(x+Math.cos(ang)*(14+k*40),baseY-34+Math.sin(ang)*(14+k*40)-k*18,3,0,7);ctx.fill();}
   }
   if(p.pet)drawWolf(x-dir*34,y+2,dir,ph,moving,now);
-  // name / guild / level / HP
+  // name / guild / level / HP (never on login class-card previews)
+  if(opts.preview){ctx.restore();return;}
   ctx.textAlign='center';ctx.font='bold 12px Arial';
   ctx.fillStyle='rgba(0,0,0,.55)';
   const ench=p.enchant||0;
-  const label=(p.guild?'['+p.guild+'] ':'')+p.name+(ench>0?' +'+ench:'')+' · '+p.level;
+  const label=(p.guild?'['+p.guild+'] ':'')+p.name+' · '+raceLabel(p.race)+(ench>0?' +'+ench:'')+' · '+p.level;
   ctx.fillText(label,x+1,baseY-66-bob);
   if(ench>=7){ctx.shadowColor='#ff1744';ctx.shadowBlur=14;}
   else if(ench>=4){ctx.shadowColor='#00e5ff';ctx.shadowBlur=12;}
@@ -962,8 +1041,13 @@ function drawMonster(m,now,big){
   }
   ctx.restore();
   ctx.textAlign='center';ctx.font='bold '+(big?15:12)+'px Arial';
-  ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillText(name,x+1,y-(big?150:66));
-  ctx.fillStyle=big?'#ffab91':'#ffcdd2';ctx.fillText(name,x,y-(big?151:67));
+  const mLv=m.level||1,rel=mLv-((me&&me.level)||1);
+  const lvCol=rel<=-2?'#69f0ae':rel<=1?'#ffee58':rel<=3?'#ffb74d':'#ff5252';
+  const mLabel='Lv.'+mLv+' '+name;
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillText(mLabel,x+1,y-(big?150:66));
+  ctx.shadowColor=lvCol;ctx.shadowBlur=big?12:6;
+  ctx.fillStyle=lvCol;ctx.fillText(mLabel,x,y-(big?151:67));
+  ctx.shadowBlur=0;
   bar(x-(big?55:24),y-(big?144:62),big?110:48,big?9:6,m.hp/m.maxHp,'#ef5350');
 }
 function drawHouse(x,y,w,h,roof){
@@ -1063,7 +1147,9 @@ function updateTargetFrame(){
   if(!t){fr.style.display='none';return;}
   fr.style.display='block';
   $('targetName').textContent=(target.kind==='player'?'⚔️ ':'🎯 ')+t.name+
-    (t.level?' · Επ. '+t.level:'')+((t.enchant||0)>0?' +'+t.enchant:'');
+    (t.level?' · Lv.'+t.level:'')+((t.enchant||0)>0?' +'+t.enchant:'');
+  if(t.level&&me){const rel=t.level-me.level;
+    $('targetName').style.color=rel<=-2?'#69f0ae':rel<=1?'#ffee58':rel<=3?'#ffb74d':'#ff5252';}
   const pct=Math.max(0,Math.min(100,100*t.hp/(t.maxHp||1)));
   $('targetHpFill').style.width=pct+'%';
   $('targetHpTxt').textContent=Math.max(0,Math.round(t.hp))+' / '+t.maxHp;
@@ -1111,6 +1197,44 @@ function draw(now){
     else if(vis(p.x,p.y))ents.push({y:p.y,f:()=>drawHero(p,now)});});
   if(me&&!players[myId])ents.push({y:me.y,f:()=>drawHero(me,now)});
   ents.sort((a,b2)=>a.y-b2.y).forEach(e=>e.f());
+  // LEVEL UP: golden light beam + expanding rings (L2-style, original canvas art)
+  if(me&&now<levelFxUntil){
+    const remain=levelFxUntil-now,k=1-remain/2600;
+    const a=me; // follows character
+    const beamW=34+Math.sin(now/90)*6;
+    const bg=ctx.createLinearGradient(a.x-beamW,0,a.x+beamW,0);
+    bg.addColorStop(0,'rgba(255,190,40,0)');
+    bg.addColorStop(0.5,'rgba(255,240,180,'+(0.85*(1-k*0.55))+')');
+    bg.addColorStop(1,'rgba(255,190,40,0)');
+    ctx.fillStyle=bg;
+    ctx.fillRect(a.x-beamW,cam.y-viewH/2-40,beamW*2,(a.y-(cam.y-viewH/2-40)));
+    const core=ctx.createLinearGradient(a.x-9,0,a.x+9,0);
+    core.addColorStop(0,'rgba(255,215,80,0)');
+    core.addColorStop(0.5,'rgba(255,255,240,'+(0.95*(1-k*0.4))+')');
+    core.addColorStop(1,'rgba(255,215,80,0)');
+    ctx.fillStyle=core;
+    ctx.fillRect(a.x-9,cam.y-viewH/2-40,18,(a.y-(cam.y-viewH/2-40)));
+    for(let i=0;i<3;i++){
+      const rk=((k*1.6+i/3)%1);
+      ctx.strokeStyle='rgba(255,205,60,'+(0.9*(1-rk))+')';
+      ctx.lineWidth=4.5-rk*2.5;
+      ctx.beginPath();ctx.ellipse(a.x,a.y+3,16+rk*88,(16+rk*88)*0.4,0,0,7);ctx.stroke();
+    }
+    const glow=ctx.createRadialGradient(a.x,a.y-36,4,a.x,a.y-36,86);
+    glow.addColorStop(0,'rgba(255,230,150,'+(0.75*(1-k))+')');
+    glow.addColorStop(1,'rgba(255,180,0,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(a.x,a.y-36,86,0,7);ctx.fill();
+    for(let i=0;i<16;i++){
+      const ang=i/16*6.283+now/420,rr=22+((now/9+i*23)%64);
+      ctx.fillStyle='rgba(255,225,130,'+(0.95-rr/90)+')';
+      ctx.beginPath();ctx.arc(a.x+Math.cos(ang)*rr,a.y-6-((now/7+i*31)%104),2.6,0,7);ctx.fill();
+    }
+    ctx.font='bold 25px Georgia';ctx.textAlign='center';
+    ctx.shadowColor='#ffb300';ctx.shadowBlur=16;
+    ctx.fillStyle='rgba(255,240,190,'+(1-k*0.65)+')';
+    ctx.fillText('⭐ LEVEL UP ⭐',a.x,a.y-128-k*16);
+    ctx.shadowBlur=0;
+  }
   // target ring
   const t=me?targetObj():null;
   if(t){
@@ -1124,9 +1248,10 @@ function draw(now){
   // floating hit numbers
   for(let i=fx.length-1;i>=0;i--){const f=fx[i],k=(now-f.t0)/900;
     if(k>=1){fx.splice(i,1);continue;}
-    ctx.globalAlpha=1-k;ctx.font='bold 19px Georgia';ctx.textAlign='center';
+    ctx.globalAlpha=1-k;ctx.font='bold '+(f.big?23:19)+'px Georgia';ctx.textAlign='center';
+    if(f.big){ctx.shadowColor='#ffb300';ctx.shadowBlur=12;}
     ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillText(f.text,f.x+1,f.y-k*42+1);
-    ctx.fillStyle=f.col;ctx.fillText(f.text,f.x,f.y-k*42);}
+    ctx.fillStyle=f.col;ctx.fillText(f.text,f.x,f.y-k*42);ctx.shadowBlur=0;}
   ctx.globalAlpha=1;
   // day / night over visible view
   const night=(gameTime>=19||gameTime<6);
@@ -1163,16 +1288,25 @@ function draw(now){
   if(me&&(now%500<17))updateHud();
   requestAnimationFrame(draw);
 }
-// class previews on login cards (drawn heroes, animated idle)
+// class previews on login cards: BIG detailed heroes, NO nameplate/HP/enchant text
 function drawPreviews(now){
-  document.querySelectorAll('.clsPreview').forEach(c=>{
+  document.querySelectorAll('.clsPreview').forEach((c,idx)=>{
     const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
-    const grd=g.createRadialGradient(52,52,6,52,60,58);
-    grd.addColorStop(0,'rgba(255,213,79,.35)');grd.addColorStop(1,'rgba(0,0,0,0)');
+    const grd=g.createRadialGradient(75,78,8,75,88,86);
+    grd.addColorStop(0,'rgba(255,213,79,.5)');grd.addColorStop(0.55,'rgba(255,160,40,.18)');grd.addColorStop(1,'rgba(0,0,0,0)');
     g.fillStyle=grd;g.fillRect(0,0,c.width,c.height);
+    // golden ground ring + shadow pool
+    g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(75,160,44,9,0,0,7);g.fill();
+    g.strokeStyle='rgba(255,213,79,'+(0.55+Math.sin(now/420+idx)*0.25)+')';g.lineWidth=2.4;
+    g.beginPath();g.ellipse(75,160,46,10,0,0,7);g.stroke();
+    // rising golden sparkles
+    for(let i=0;i<9;i++){const sx=24+((i*37+idx*19)%104),sy=158-((now/26+i*29)%128);
+      g.fillStyle='rgba(255,224,130,'+(0.25+0.55*Math.abs(Math.sin(now/500+i)))+')';
+      g.beginPath();g.arc(sx,sy,1.7,0,7);g.fill();}
     const mainCtx=ctx;ctx=g;
-    drawHero({id:'preview-'+c.dataset.cls,name:'',class:c.dataset.cls,x:52,y:104,
-      hp:100,maxHp:100,level:1,weapon:1,armor:2,enchant:4,color:'#ffd54f',guild:null,pet:false,mounted:false},now);
+    drawHero({id:'preview-'+c.dataset.cls,name:'',class:c.dataset.cls,race:selRace,x:75,y:158,
+      hp:100,maxHp:100,level:1,weapon:2,armor:3,enchant:0,color:'#ffd54f',guild:null,pet:false,mounted:false},
+      now,{preview:true,scale:1.82,phase:now/175+idx*2.1,moving:true});
     ctx=mainCtx;
   });
   if($('login').style.display!=='none')requestAnimationFrame(drawPreviews);
