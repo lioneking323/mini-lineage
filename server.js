@@ -78,6 +78,9 @@ let parties = {}; // partyId -> [socketId,...]
 
 // L2-style leveling: steeper XP curve, explicit xpNext per level.
 function xpForLevel(level) { return Math.round(100 * Math.pow(Math.max(1, level), 1.5)); }
+// Unity scripts (Petrit): maxMP 100 at Lv.1, +30/level, regen 5 MP/2s, skills cost MP server-side.
+function maxMpFor(level) { return 100 + 30 * (Math.max(1, level) - 1); }
+const SKILL_MP = { powerStrike: 20, battleHeal: 25 };
 function scaledMobXp(p, m) {
   const diff = (m.level || 1) - (p.level || 1); // red higher = more, green lower = less
   const f = diff >= 5 ? 1.6 : diff >= 3 ? 1.4 : diff >= 1 ? 1.2 : diff === 0 ? 1
@@ -109,7 +112,8 @@ const RANGE = { Fighter: 60, Mage: 150, Archer: 180 };
 
 function publicPlayer(p) {
   return { id: p.id, name: p.name, class: p.class, race: raceOf(p.race), x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp,
-    level: p.level, xp: p.xp, xpNext: xpForLevel(p.level), sp: p.sp || 0, gold: p.gold, guild: p.guild, color: p.color,
+    level: p.level, xp: p.xp, xpNext: xpForLevel(p.level), sp: p.sp || 0,
+    mp: Math.round(p.mp ?? maxMpFor(p.level)), maxMp: maxMpFor(p.level), gold: p.gold, guild: p.guild, color: p.color,
     weapon: p.weapon, armor: p.armor, pet: p.pet, mount: p.mount, mounted: p.mounted,
     potions: p.potions, zone: p.zone, quest: p.quest, questKills: p.questKills,
     enchant: p.enchant || 0, scrolls: p.scrolls || 0, party: p.party || null };
@@ -125,7 +129,7 @@ function broadcastMonsters() {
 function levelCheck(p) {
   while (p.xp >= xpForLevel(p.level)) {
     p.xp -= xpForLevel(p.level); p.level++; p.sp = (p.sp || 0) + 10;
-    p.maxHp += 20; p.hp = p.maxHp;
+    p.maxHp += 50; p.hp = p.maxHp; p.mp = maxMpFor(p.level); // Unity: +50 HP, +30 MP, full refill
     io.to(p.id).emit('levelUp', { level: p.level, sp: p.sp, xp: p.xp, xpNext: xpForLevel(p.level) });
     io.emit('chat', { name: 'Σύστημα', msg: '⭐ ' + p.name + ' έφτασε επίπεδο ' + p.level + '! (+10 SP)' });
   }
@@ -162,7 +166,7 @@ async function savePlayer(p) {
   try {
     const user = await findUser(p.name) || { name: p.name };
     Object.assign(user, { class: p.class, race: raceOf(p.race), level: p.level, xp: p.xp, gold: p.gold, hp: p.hp,
-      maxHp: p.maxHp, weapon: p.weapon, armor: p.armor, pet: p.pet,
+      maxHp: p.maxHp, mp: Math.round(p.mp ?? maxMpFor(p.level)), weapon: p.weapon, armor: p.armor, pet: p.pet,
       mount: p.mount, enchant: p.enchant || 0, scrolls: p.scrolls || 0, sp: p.sp || 0,
       potions: p.potions, guild: p.guild, quest: p.quest, questKills: p.questKills,
       x: p.x, y: p.y, color: p.color });
@@ -202,18 +206,20 @@ io.on('connection', (socket) => {
       } else {
         const startHp = 200 + RACES[race].hp;
         user = { name, password: hash(password), class: cls, race, level: 1, xp: 0, sp: 0, gold: 100,
-          hp: startHp, maxHp: startHp, weapon: 0, armor: 0, pet: false, mount: false, enchant: 0, scrolls: 1, potions: 3,
+          hp: startHp, maxHp: startHp, mp: 100, weapon: 0, armor: 0, pet: false, mount: false, enchant: 0, scrolls: 1, potions: 3,
           guild: null, quest: 0, questKills: 0, x: 150, y: 250, color };
         await saveUser(user);
       }
       const p = { id: socket.id, name: user.name, class: user.class || cls, race: raceOf(user.race || race), color: user.color || color,
         x: clamp(user.x ?? 150, 20, 980), y: clamp(user.y ?? 250, 20, 480),
         hp: user.hp > 0 ? user.hp : (user.maxHp || 200), maxHp: user.maxHp || 200,
+        mp: clamp(user.mp ?? maxMpFor(user.level || 1), 0, maxMpFor(user.level || 1)),
         level: user.level || 1, xp: user.xp || 0, sp: user.sp || 0, gold: user.gold ?? 100,
         weapon: user.weapon || 0, armor: user.armor || 0, pet: !!user.pet, mount: !!user.mount,
         mounted: false, potions: user.potions ?? 3, guild: user.guild || null,
         quest: user.quest || 0, questKills: user.questKills || 0, zone: 'world',
-        enchant: user.enchant || 0, scrolls: user.scrolls ?? 0, party: null, lastMove: Date.now() };
+        enchant: user.enchant || 0, scrolls: user.scrolls ?? 0, party: null, lastMove: Date.now(),
+        nextPowerStrike: 0, nextBattleHeal: 0 };
       players[socket.id] = p;
       socket.emit('loginOk', publicPlayer(p));
       socket.broadcast.emit('newPlayer', publicPlayer(p));
@@ -295,8 +301,19 @@ io.on('connection', (socket) => {
   // Damage is computed/clamped SERVER-side; client dmg is never trusted.
   function serverDmg(p, skill) {
     let dmg = (BASE_DMG[p.class] || 20) + RACES[raceOf(p.race)].dmg + (p.weapon || 0) * 5 + (p.enchant || 0) * 5 + p.level * 2;
-    if (skill === 2) dmg *= 2;
+    if (skill === 2) dmg = dmg * 2 + 15; // Power Strike (Unity F1): ~2.5x
     return clamp(Math.round(dmg * (0.9 + Math.random() * 0.2)), 1, 500);
+  }
+
+  // Server-authoritative MP: returns true if the skill may fire.
+  function spendMp(p, cost, cdKey, cdMs, label) {
+    const now = Date.now();
+    if (now < (p[cdKey] || 0)) return false;
+    if ((p.mp ?? maxMpFor(p.level)) < cost) {
+      socket.emit('chat', { name: 'Σύστημα', msg: 'Δεν έχεις αρκετό MP για ' + label + ' (' + cost + ' MP)!' });
+      broadcastPlayers(); return false;
+    }
+    p.mp -= cost; p[cdKey] = now + cdMs; return true;
   }
 
   socket.on('attackPlayer', (data) => {
@@ -308,6 +325,7 @@ io.on('connection', (socket) => {
     if (p.zone === 'world' && (p.x < 300 || target.x < 300))
       return socket.emit('chat', { name: 'Σύστημα', msg: 'Ασφαλής ζώνη πόλης: όχι PvP εδώ!' });
     if (dist(p, target) > (RANGE[p.class] || 60) + 20) return;
+    if (data.skill === 2 && !spendMp(p, SKILL_MP.powerStrike, 'nextPowerStrike', 3000, 'Power Strike')) return;
     hurtPlayer(target, serverDmg(p, data.skill));
     broadcastPlayers();
   });
@@ -323,6 +341,7 @@ io.on('connection', (socket) => {
     const dmg = serverDmg(p, data.skill);
     if (kind === 'castle') {
       if (dist(p, castle) > 220) return;
+      if (data.skill === 2 && !spendMp(p, SKILL_MP.powerStrike, 'nextPowerStrike', 3000, 'Power Strike')) return;
       castle.siege = true; castle.hp = Math.max(0, castle.hp - dmg);
       if (castle.hp <= 0) { castle.owner = p.guild || p.name; castle.hp = castle.maxHp; castle.siege = false;
         io.emit('chat', { name: 'Σύστημα', msg: '🏰 Το κάστρο κατακτήθηκε από: ' + castle.owner }); }
@@ -330,6 +349,7 @@ io.on('connection', (socket) => {
     }
     if (!m || !m.alive) return;
     if (dist(p, m) > (RANGE[p.class] || 60) + 30) return;
+    if (data.skill === 2 && !spendMp(p, SKILL_MP.powerStrike, 'nextPowerStrike', 3000, 'Power Strike')) return;
     m.hp -= dmg;
     if (m.hp <= 0) {
       m.alive = false; const xpGot = gainXp(p, m, socket);
@@ -338,15 +358,19 @@ io.on('connection', (socket) => {
         socket.emit('chat', { name: 'Σύστημα', msg: '✅ Αποστολή ολοκληρώθηκε! +100 χρυσά.' }); }
       io.emit('chat', { name: 'Σύστημα', msg: p.name + ' σκότωσε: ' + m.name + ' Lv.' + (m.level || 1) + ' (+' + xpGot + ' XP, +' + m.gold + ' χρυσά)' });
       if (kind === 'boss') io.emit('bossDead', { killer: p.name });
-      const respawnMs = (kind === 'boss' || kind === 'dboss') ? 120000 : 20000;
+      const respawnMs = (kind === 'boss' || kind === 'dboss') ? 120000 : 5000; // Unity respawn 5s (boss slower)
       setTimeout(() => { m.hp = m.maxHp; m.alive = true; if (kind === 'boss') io.emit('bossSpawn', boss); broadcastMonsters(); }, respawnMs);
     }
     broadcastMonsters(); broadcastPlayers();
   });
 
-  socket.on('heal', () => {
+  socket.on('heal', () => { // Battle Heal (Unity F2): 25 MP, +80 HP
     const p = players[socket.id]; if (!p) return;
-    p.hp = Math.min(p.maxHp, p.hp + Math.round((40 + p.level * 5) * RACES[raceOf(p.race)].heal)); broadcastPlayers();
+    if (p.hp >= p.maxHp) return socket.emit('chat', { name: 'Σύστημα', msg: 'Η ζωή σου είναι γεμάτη!' });
+    if (!spendMp(p, SKILL_MP.battleHeal, 'nextBattleHeal', 4000, 'Battle Heal')) return;
+    p.hp = Math.min(p.maxHp, p.hp + Math.round(80 * RACES[raceOf(p.race)].heal));
+    socket.emit('chat', { name: 'Σύστημα', msg: '💚 Battle Heal! +80 HP (-25 MP)' });
+    broadcastPlayers();
   });
   socket.on('usePotion', () => {
     const p = players[socket.id]; if (!p) return;
@@ -481,6 +505,7 @@ setInterval(() => {
 
 setInterval(() => { // 1s combat tick
   const all = Object.values(players);
+  for (const p of all) p.mp = Math.min(maxMpFor(p.level), (p.mp ?? maxMpFor(p.level)) + 2.5); // MP regen 5/2s
   const fight = (m, zone) => {
     if (!m.alive) return;
     let nearest = null, nd = 1e9;
@@ -491,7 +516,7 @@ setInterval(() => { // 1s combat tick
       m.x = clamp(m.x, 20, 980); m.y = clamp(m.y, 20, 480);
       if (nd <= 52) hurtPlayer(nearest, m.dmg);
       if (nearest.pet && nd < 120) m.hp -= 6; // pet wolf helps
-      if (m.hp <= 0 && m.alive) { m.alive = false; setTimeout(() => { m.hp = m.maxHp; m.alive = true; broadcastMonsters(); }, 30000); }
+      if (m.hp <= 0 && m.alive) { m.alive = false; const ms = (m.id === 'BOSS' || m.id === 'DBOSS') ? 120000 : 5000; setTimeout(() => { m.hp = m.maxHp; m.alive = true; broadcastMonsters(); }, ms); }
     } else { // wander home
       m.x += (m.tx - m.x) * 0.05; m.y += (m.ty - m.y) * 0.05;
     }
