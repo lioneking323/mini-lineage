@@ -73,24 +73,32 @@ let weather = 'clear';         // clear | rain | storm
 const castle = { x: 850, y: 110, hp: 5000, maxHp: 5000, owner: null, siege: false };
 let parties = {}; // partyId -> [socketId,...]
 
-function makeMonster(id, name, x, y, hp, dmg, xp, gold) {
-  return { id, name, x, y, hp, maxHp: hp, dmg, xp, gold, alive: true, tx: x, ty: y };
+// L2-style leveling: steeper XP curve, explicit xpNext per level.
+function xpForLevel(level) { return Math.round(100 * Math.pow(Math.max(1, level), 1.5)); }
+function scaledMobXp(p, m) {
+  const diff = (m.level || 1) - (p.level || 1); // red higher = more, green lower = less
+  const f = diff >= 5 ? 1.6 : diff >= 3 ? 1.4 : diff >= 1 ? 1.2 : diff === 0 ? 1
+    : diff >= -2 ? 0.8 : diff >= -4 ? 0.55 : diff >= -6 ? 0.35 : 0.2;
+  return Math.max(1, Math.round((m.xp || 0) * f));
+}
+function makeMonster(id, name, x, y, hp, dmg, xp, gold, level) {
+  return { id, name, x, y, hp, maxHp: hp, dmg, xp, gold, level: level || 1, alive: true, tx: x, ty: y };
 }
 let monsters = [
-  makeMonster('m1', 'Λύκος', 420, 140, 120, 8, 30, 18),
-  makeMonster('m2', 'Γκόμπλιν', 520, 220, 160, 10, 42, 25),
-  makeMonster('m3', 'Ορκ', 640, 160, 260, 14, 70, 45),
-  makeMonster('m4', 'Σκελετός', 700, 330, 220, 12, 60, 38),
-  makeMonster('m5', 'Αράχνη', 460, 380, 140, 9, 36, 22),
-  makeMonster('m6', 'Τρολ', 790, 400, 420, 18, 110, 80),
+  makeMonster('m1', 'Λύκος', 420, 140, 120, 8, 30, 18, 1),
+  makeMonster('m2', 'Γκόμπλιν', 520, 220, 160, 10, 42, 25, 3),
+  makeMonster('m3', 'Ορκ', 640, 160, 260, 14, 70, 45, 4),
+  makeMonster('m4', 'Σκελετός', 700, 330, 220, 12, 60, 38, 4),
+  makeMonster('m5', 'Αράχνη', 460, 380, 140, 9, 36, 22, 2),
+  makeMonster('m6', 'Τρολ', 790, 400, 420, 18, 110, 80, 5),
 ];
 let dungeonMonsters = [
-  makeMonster('d1', 'Νυχτερίδα', 250, 160, 200, 13, 80, 50),
-  makeMonster('d2', 'Σκοτεινός Ιππότης', 520, 240, 380, 18, 140, 90),
-  makeMonster('d3', 'Φάντασμα', 720, 170, 300, 16, 120, 75),
+  makeMonster('d1', 'Νυχτερίδα', 250, 160, 200, 13, 80, 50, 6),
+  makeMonster('d2', 'Σκοτεινός Ιππότης', 520, 240, 380, 18, 140, 90, 9),
+  makeMonster('d3', 'Φάντασμα', 720, 170, 300, 16, 120, 75, 8),
 ];
-let boss = makeMonster('BOSS', 'Δράκος', 900, 300, 3000, 30, 600, 500);
-let dungeonBoss = makeMonster('DBOSS', 'Άρχοντας του Σκότους', 850, 250, 4000, 36, 900, 800);
+let boss = makeMonster('BOSS', 'Δράκος', 900, 300, 3000, 30, 600, 500, 10);
+let dungeonBoss = makeMonster('DBOSS', 'Άρχοντας του Σκότους', 850, 250, 4000, 36, 900, 800, 15);
 
 const SHOP = { potion: 30, sword: 100, pet: 300, mount: 400, armor1: 80, armor2: 200, armor3: 500, scroll: 150 };
 const BASE_DMG = { Fighter: 20, Mage: 30, Archer: 18 };
@@ -98,7 +106,7 @@ const RANGE = { Fighter: 60, Mage: 150, Archer: 180 };
 
 function publicPlayer(p) {
   return { id: p.id, name: p.name, class: p.class, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp,
-    level: p.level, xp: p.xp, gold: p.gold, guild: p.guild, color: p.color,
+    level: p.level, xp: p.xp, xpNext: xpForLevel(p.level), sp: p.sp || 0, gold: p.gold, guild: p.guild, color: p.color,
     weapon: p.weapon, armor: p.armor, pet: p.pet, mount: p.mount, mounted: p.mounted,
     potions: p.potions, zone: p.zone, quest: p.quest, questKills: p.questKills,
     enchant: p.enchant || 0, scrolls: p.scrolls || 0, party: p.party || null };
@@ -112,8 +120,12 @@ function broadcastMonsters() {
   io.emit('castleUpdate', castle);
 }
 function levelCheck(p) {
-  while (p.xp >= p.level * 100) { p.xp -= p.level * 100; p.level++; p.maxHp += 20; p.hp = p.maxHp;
-    io.emit('chat', { name: 'Σύστημα', msg: '⭐ ' + p.name + ' έφτασε επίπεδο ' + p.level + '!' }); }
+  while (p.xp >= xpForLevel(p.level)) {
+    p.xp -= xpForLevel(p.level); p.level++; p.sp = (p.sp || 0) + 10;
+    p.maxHp += 20; p.hp = p.maxHp;
+    io.to(p.id).emit('levelUp', { level: p.level, sp: p.sp, xp: p.xp, xpNext: xpForLevel(p.level) });
+    io.emit('chat', { name: 'Σύστημα', msg: '⭐ ' + p.name + ' έφτασε επίπεδο ' + p.level + '! (+10 SP)' });
+  }
 }
 function giveXp(socket, p, amount) {
   if (p.party && parties[p.party] && parties[p.party].length > 1) {
@@ -121,13 +133,19 @@ function giveXp(socket, p, amount) {
       .filter(m => m && m.zone === p.zone && Math.hypot(m.x - p.x, m.y - p.y) < 600);
     if (members.length > 1) {
       const share = Math.floor(amount / members.length) + Math.floor(amount * 0.2);
-      members.forEach(m => { m.xp += share; levelCheck(m); });
-      return;
+      members.forEach(m => { m.xp += share; io.to(m.id).emit('xpGain', { amount: share }); levelCheck(m); });
+      return share;
     }
   }
-  p.xp += amount; levelCheck(p);
+  p.xp += amount; io.to(p.id).emit('xpGain', { amount }); levelCheck(p);
+  return amount;
 }
-function gainXp(p, xp, gold, socket) { giveXp(socket, p, xp); p.gold += gold; } // gold stays solo
+function gainXp(p, m, socket) { // XP scaled by mob level vs player level; gold stays solo
+  const amount = scaledMobXp(p, m);
+  const got = giveXp(socket, p, amount);
+  p.gold += m.gold;
+  return got;
+}
 function partyMembers(partyId) {
   return (parties[partyId] || []).map(id => players[id]).filter(Boolean)
     .map(m => ({ id: m.id, name: m.name, level: m.level, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, class: m.class }));
@@ -142,7 +160,7 @@ async function savePlayer(p) {
     const user = await findUser(p.name) || { name: p.name };
     Object.assign(user, { class: p.class, level: p.level, xp: p.xp, gold: p.gold, hp: p.hp,
       maxHp: p.maxHp, weapon: p.weapon, armor: p.armor, pet: p.pet,
-      mount: p.mount, enchant: p.enchant || 0, scrolls: p.scrolls || 0,
+      mount: p.mount, enchant: p.enchant || 0, scrolls: p.scrolls || 0, sp: p.sp || 0,
       potions: p.potions, guild: p.guild, quest: p.quest, questKills: p.questKills,
       x: p.x, y: p.y, color: p.color });
     await saveUser(user);
@@ -178,7 +196,7 @@ io.on('connection', (socket) => {
       if (user) {
         if (user.password !== hash(password)) return socket.emit('loginError', 'Λάθος κωδικός.');
       } else {
-        user = { name, password: hash(password), class: cls, level: 1, xp: 0, gold: 100,
+        user = { name, password: hash(password), class: cls, level: 1, xp: 0, sp: 0, gold: 100,
           hp: 200, maxHp: 200, weapon: 0, armor: 0, pet: false, mount: false, enchant: 0, scrolls: 1, potions: 3,
           guild: null, quest: 0, questKills: 0, x: 150, y: 250, color };
         await saveUser(user);
@@ -186,7 +204,7 @@ io.on('connection', (socket) => {
       const p = { id: socket.id, name: user.name, class: user.class || cls, color: user.color || color,
         x: clamp(user.x ?? 150, 20, 980), y: clamp(user.y ?? 250, 20, 480),
         hp: user.hp > 0 ? user.hp : (user.maxHp || 200), maxHp: user.maxHp || 200,
-        level: user.level || 1, xp: user.xp || 0, gold: user.gold ?? 100,
+        level: user.level || 1, xp: user.xp || 0, sp: user.sp || 0, gold: user.gold ?? 100,
         weapon: user.weapon || 0, armor: user.armor || 0, pet: !!user.pet, mount: !!user.mount,
         mounted: false, potions: user.potions ?? 3, guild: user.guild || null,
         quest: user.quest || 0, questKills: user.questKills || 0, zone: 'world',
@@ -309,11 +327,11 @@ io.on('connection', (socket) => {
     if (dist(p, m) > (RANGE[p.class] || 60) + 30) return;
     m.hp -= dmg;
     if (m.hp <= 0) {
-      m.alive = false; gainXp(p, m.xp, m.gold, socket);
+      m.alive = false; const xpGot = gainXp(p, m, socket);
       p.questKills++;
       if (p.questKills >= 5) { p.quest++; p.questKills = 0; p.gold += 100;
         socket.emit('chat', { name: 'Σύστημα', msg: '✅ Αποστολή ολοκληρώθηκε! +100 χρυσά.' }); }
-      io.emit('chat', { name: 'Σύστημα', msg: p.name + ' σκότωσε: ' + m.name + ' (+' + m.gold + ' χρυσά)' });
+      io.emit('chat', { name: 'Σύστημα', msg: p.name + ' σκότωσε: ' + m.name + ' Lv.' + (m.level || 1) + ' (+' + xpGot + ' XP, +' + m.gold + ' χρυσά)' });
       if (kind === 'boss') io.emit('bossDead', { killer: p.name });
       const respawnMs = (kind === 'boss' || kind === 'dboss') ? 120000 : 20000;
       setTimeout(() => { m.hp = m.maxHp; m.alive = true; if (kind === 'boss') io.emit('bossSpawn', boss); broadcastMonsters(); }, respawnMs);
