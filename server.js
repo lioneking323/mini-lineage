@@ -1,0 +1,382 @@
+// Aetheria server — Petrit's code, safety-fixed.
+// Original game/assets only. No real-money purchases: shop uses in-game gold.
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const crypto = require('crypto');
+const { Server } = require('socket.io');
+
+let MongoClient = null;
+try { ({ MongoClient } = require('mongodb')); } catch (e) { console.warn('mongodb module unavailable:', e.message); }
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+const PORT = process.env.PORT || 3000;
+
+// Serve ONLY public/ (never __dirname: that would expose server.js)
+app.use(express.static(path.join(__dirname, 'public')));
+app.get('/health', (req, res) => res.json({ ok: true, players: Object.keys(players).length, db: db ? 'mongodb' : 'memory', time: gameTime, weather }));
+
+// ---------- Database: MongoDB if MONGODB_URI set, else in-memory ----------
+let db = null, usersCol = null;
+const memoryUsers = new Map(); // name -> saved user doc (in-memory mode)
+async function connectDB() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri || !MongoClient) {
+    console.warn('⚠️  MONGODB_URI not set — running in IN-MEMORY mode. Login/game work, but accounts are lost on restart. Set MONGODB_URI env var for permanent saving.');
+    return;
+  }
+  try {
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
+    await client.connect();
+    db = client.db('lineage');
+    usersCol = db.collection('users');
+    console.log('✅ MongoDB connected (db: lineage, collection: users)');
+  } catch (e) {
+    console.warn('⚠️  MongoDB connection failed, falling back to IN-MEMORY mode:', e.message);
+    db = null; usersCol = null;
+  }
+}
+async function findUser(name) {
+  try {
+    if (usersCol) return await usersCol.findOne({ name });
+    return memoryUsers.get(name) || null;
+  } catch (e) { console.error('findUser error:', e.message); return memoryUsers.get(name) || null; }
+}
+async function saveUser(doc) {
+  try {
+    if (usersCol) await usersCol.updateOne({ name: doc.name }, { $set: doc }, { upsert: true });
+    else memoryUsers.set(doc.name, { ...doc });
+  } catch (e) { console.error('saveUser error:', e.message); memoryUsers.set(doc.name, { ...doc }); }
+}
+async function topUsers(limit) {
+  try {
+    if (usersCol) return await usersCol.find({}).sort({ level: -1, gold: -1 }).limit(limit).toArray();
+  } catch (e) { console.error('topUsers error:', e.message); }
+  return [...memoryUsers.values()].sort((a, b) => (b.level - a.level) || (b.gold - a.gold)).slice(0, limit);
+}
+const hash = (pw) => crypto.createHash('sha256').update(String(pw)).digest('hex');
+
+// ---------- Helpers / validation ----------
+const CLASSES = ['Fighter', 'Mage', 'Archer'];
+const COLORS = ['#ffd54f', '#4fc3f7', '#ef5350', '#81c784', '#ba68c8', '#ffb74d', '#ffffff', '#90a4ae'];
+const clean = (s, max) => String(s == null ? '' : s).replace(/[<>"'`]/g, '').trim().slice(0, max);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(+v) ? +v : a));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// ---------- Game state ----------
+const players = {};            // socketId -> player
+const guilds = {};             // name -> {name, leader, members:[]}
+let gameTime = 12;             // hour 0-23
+let weather = 'clear';         // clear | rain | storm
+const castle = { x: 850, y: 110, hp: 5000, maxHp: 5000, owner: null, siege: false };
+
+function makeMonster(id, name, x, y, hp, dmg, xp, gold) {
+  return { id, name, x, y, hp, maxHp: hp, dmg, xp, gold, alive: true, tx: x, ty: y };
+}
+let monsters = [
+  makeMonster('m1', 'Λύκος', 420, 140, 120, 8, 30, 18),
+  makeMonster('m2', 'Γκόμπλιν', 520, 220, 160, 10, 42, 25),
+  makeMonster('m3', 'Ορκ', 640, 160, 260, 14, 70, 45),
+  makeMonster('m4', 'Σκελετός', 700, 330, 220, 12, 60, 38),
+  makeMonster('m5', 'Αράχνη', 460, 380, 140, 9, 36, 22),
+  makeMonster('m6', 'Τρολ', 790, 400, 420, 18, 110, 80),
+];
+let dungeonMonsters = [
+  makeMonster('d1', 'Νυχτερίδα', 250, 160, 200, 13, 80, 50),
+  makeMonster('d2', 'Σκοτεινός Ιππότης', 520, 240, 380, 18, 140, 90),
+  makeMonster('d3', 'Φάντασμα', 720, 170, 300, 16, 120, 75),
+];
+let boss = makeMonster('BOSS', 'Δράκος', 900, 300, 3000, 30, 600, 500);
+let dungeonBoss = makeMonster('DBOSS', 'Άρχοντας του Σκότους', 850, 250, 4000, 36, 900, 800);
+
+const SHOP = { potion: 30, sword: 100, pet: 300, mount: 400, armor1: 80, armor2: 200, armor3: 500 };
+const BASE_DMG = { Fighter: 20, Mage: 30, Archer: 18 };
+const RANGE = { Fighter: 60, Mage: 150, Archer: 180 };
+
+function publicPlayer(p) {
+  return { id: p.id, name: p.name, class: p.class, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp,
+    level: p.level, xp: p.xp, gold: p.gold, guild: p.guild, color: p.color,
+    weapon: p.weapon, armor: p.armor, pet: p.pet, mount: p.mount, mounted: p.mounted,
+    potions: p.potions, zone: p.zone, quest: p.quest, questKills: p.questKills };
+}
+function broadcastPlayers() { io.emit('updatePlayers', Object.values(players).map(publicPlayer)); }
+function broadcastMonsters() {
+  io.emit('updateMonsters', monsters);
+  io.emit('updateDungeon', dungeonMonsters);
+  io.emit('bossUpdate', boss);
+  io.emit('dungeonBossUpdate', dungeonBoss);
+  io.emit('castleUpdate', castle);
+}
+function gainXp(p, xp, gold) {
+  p.xp += xp; p.gold += gold;
+  while (p.xp >= p.level * 100) { p.xp -= p.level * 100; p.level++; p.maxHp += 20; p.hp = p.maxHp; }
+}
+function hurtPlayer(p, dmg) {
+  const reduced = Math.max(1, Math.round(dmg * (1 - Math.min(0.6, (p.armor || 0) * 0.08))));
+  p.hp -= reduced;
+  if (p.hp <= 0) { // respawn in safe city
+    p.hp = p.maxHp; p.x = 150; p.y = 250; p.zone = 'world'; p.gold = Math.max(0, p.gold - 10);
+    io.to(p.id).emit('chat', { name: 'Σύστημα', msg: 'Πέθανες! Ξαναγεννήθηκες στην πόλη (-10 χρυσά).' });
+  }
+}
+
+// ---------- Socket ----------
+io.on('connection', (socket) => {
+  socket.emit('init', { monsters, dungeonMonsters, boss, dungeonBoss, castle, gameTime, weather,
+    players: Object.values(players).map(publicPlayer) });
+
+  socket.on('join', async (data) => {
+    try {
+      data = data || {};
+      const name = clean(data.name, 16);
+      const password = String(data.password || '').slice(0, 64);
+      const cls = CLASSES.includes(data.class) ? data.class : 'Fighter';
+      const color = COLORS.includes(data.color) ? data.color : COLORS[0];
+      if (!name || name.length < 2) return socket.emit('loginError', 'Βάλε όνομα (τουλάχιστον 2 γράμματα).');
+      if (!password || password.length < 3) return socket.emit('loginError', 'Βάλε κωδικό (τουλάχιστον 3 χαρακτήρες).');
+      if (Object.values(players).some(p => p.name.toLowerCase() === name.toLowerCase()))
+        return socket.emit('loginError', 'Αυτός ο παίκτης είναι ήδη online.');
+
+      let user = await findUser(name);
+      if (user) {
+        if (user.password !== hash(password)) return socket.emit('loginError', 'Λάθος κωδικός.');
+      } else {
+        user = { name, password: hash(password), class: cls, level: 1, xp: 0, gold: 100,
+          hp: 200, maxHp: 200, weapon: 0, armor: 0, pet: false, mount: false, potions: 3,
+          guild: null, quest: 0, questKills: 0, x: 150, y: 250, color };
+        await saveUser(user);
+      }
+      const p = { id: socket.id, name: user.name, class: user.class || cls, color: user.color || color,
+        x: clamp(user.x ?? 150, 20, 980), y: clamp(user.y ?? 250, 20, 480),
+        hp: user.hp > 0 ? user.hp : (user.maxHp || 200), maxHp: user.maxHp || 200,
+        level: user.level || 1, xp: user.xp || 0, gold: user.gold ?? 100,
+        weapon: user.weapon || 0, armor: user.armor || 0, pet: !!user.pet, mount: !!user.mount,
+        mounted: false, potions: user.potions ?? 3, guild: user.guild || null,
+        quest: user.quest || 0, questKills: user.questKills || 0, zone: 'world', lastMove: Date.now() };
+      players[socket.id] = p;
+      socket.emit('loginOk', publicPlayer(p));
+      socket.broadcast.emit('newPlayer', publicPlayer(p));
+      broadcastPlayers(); broadcastMonsters();
+      io.emit('chat', { name: 'Σύστημα', msg: p.name + ' μπήκε στο παιχνίδι!' });
+    } catch (e) { console.error('join error:', e); socket.emit('loginError', 'Σφάλμα server. Δοκίμασε ξανά.'); }
+  });
+
+  socket.on('move', (data) => {
+    const p = players[socket.id]; if (!p || !data) return;
+    const nx = clamp(data.x, 20, 980), ny = clamp(data.y, 20, 480);
+    // Server-authoritative speed limit (anti-teleport hack)
+    const now = Date.now(), dt = Math.max(16, now - p.lastMove) / 1000;
+    const maxStep = (p.mounted ? 380 : 200) * dt + 12;
+    const d = Math.hypot(nx - p.x, ny - p.y);
+    if (d > maxStep && d > 0) { p.x += (nx - p.x) / d * maxStep; p.y += (ny - p.y) / d * maxStep; }
+    else { p.x = nx; p.y = ny; }
+    p.lastMove = now;
+    socket.broadcast.emit('playerMoved', { id: p.id, x: p.x, y: p.y, zone: p.zone });
+  });
+
+  socket.on('chat', (data) => {
+    const p = players[socket.id]; if (!p) return;
+    let msg = clean(typeof data === 'string' ? data : (data && data.msg), 200);
+    if (!msg) return;
+    if (msg.startsWith('/g ')) {
+      if (!p.guild) return socket.emit('chat', { name: 'Σύστημα', msg: 'Δεν είσαι σε guild.' });
+      const text = msg.slice(3).trim(); if (!text) return;
+      for (const q of Object.values(players)) if (q.guild === p.guild)
+        io.to(q.id).emit('chat', { name: '[Guild] ' + p.name, msg: text });
+      return;
+    }
+    io.emit('chat', { name: p.name, msg });
+  });
+
+  socket.on('createGuild', (data) => {
+    const p = players[socket.id]; if (!p) return;
+    const gname = clean(typeof data === 'string' ? data : (data && data.name), 20);
+    if (!gname) return socket.emit('chat', { name: 'Σύστημα', msg: 'Βάλε όνομα guild.' });
+    if (guilds[gname]) return socket.emit('chat', { name: 'Σύστημα', msg: 'Υπάρχει ήδη αυτό το guild.' });
+    if (p.gold < 200) return socket.emit('chat', { name: 'Σύστημα', msg: 'Χρειάζεσαι 200 χρυσά για guild.' });
+    p.gold -= 200; p.guild = gname;
+    guilds[gname] = { name: gname, leader: p.name, members: [p.name] };
+    io.emit('chat', { name: 'Σύστημα', msg: 'Νέο guild: ' + gname + ' (αρχηγός ' + p.name + ')' });
+    broadcastPlayers();
+  });
+  socket.on('joinGuild', (data) => {
+    const p = players[socket.id]; if (!p) return;
+    const gname = clean(typeof data === 'string' ? data : (data && data.name), 20);
+    if (!guilds[gname]) return socket.emit('chat', { name: 'Σύστημα', msg: 'Δεν υπάρχει αυτό το guild.' });
+    p.guild = gname;
+    if (!guilds[gname].members.includes(p.name)) guilds[gname].members.push(p.name);
+    broadcastPlayers();
+  });
+  socket.on('leaveGuild', () => {
+    const p = players[socket.id]; if (!p) return;
+    if (p.guild && guilds[p.guild]) guilds[p.guild].members = guilds[p.guild].members.filter(m => m !== p.name);
+    p.guild = null; broadcastPlayers();
+  });
+
+  socket.on('getRanking', async () => {
+    const top = await topUsers(10);
+    const online = Object.values(players).map(p => ({ name: p.name, level: p.level, gold: p.gold, class: p.class }));
+    const merged = [...top.map(u => ({ name: u.name, level: u.level, gold: u.gold, class: u.class })), ...online]
+      .filter((v, i, a) => a.findIndex(x => x.name === v.name) === i)
+      .sort((a, b) => (b.level - a.level) || (b.gold - a.gold)).slice(0, 10);
+    socket.emit('ranking', merged);
+  });
+
+  socket.on('changePassword', async (data) => {
+    const p = players[socket.id]; if (!p) return;
+    const np = String((data && (data.newPassword || data.password)) || '').slice(0, 64);
+    if (np.length < 3) return socket.emit('chat', { name: 'Σύστημα', msg: 'Νέος κωδικός: τουλάχιστον 3 χαρακτήρες.' });
+    const user = await findUser(p.name); if (!user) return;
+    user.password = hash(np); await saveUser(user);
+    socket.emit('passwordChanged', true);
+  });
+
+  // Damage is computed/clamped SERVER-side; client dmg is never trusted.
+  function serverDmg(p, skill) {
+    let dmg = (BASE_DMG[p.class] || 20) + (p.weapon || 0) * 5 + p.level * 2;
+    if (skill === 2) dmg *= 2;
+    return clamp(Math.round(dmg * (0.9 + Math.random() * 0.2)), 1, 500);
+  }
+
+  socket.on('attackPlayer', (data) => {
+    const p = players[socket.id]; if (!p || !data) return;
+    const target = Object.values(players).find(q => q.id === data.targetId || q.name === clean(data.targetName, 16));
+    if (!target || target.id === p.id) return;
+    if (p.zone === 'world' && (p.x < 300 || target.x < 300))
+      return socket.emit('chat', { name: 'Σύστημα', msg: 'Ασφαλής ζώνη πόλης: όχι PvP εδώ!' });
+    if (dist(p, target) > (RANGE[p.class] || 60) + 20) return;
+    hurtPlayer(target, serverDmg(p, data.skill));
+    broadcastPlayers();
+  });
+
+  socket.on('attackMonster', (data) => {
+    const p = players[socket.id]; if (!p || !data) return;
+    const id = String(data.id || data.monsterId || '');
+    let m = null, kind = 'normal';
+    if (id === 'DBOSS') { m = dungeonBoss; kind = 'dboss'; }
+    else if (id === 'BOSS') { m = boss; kind = 'boss'; }
+    else if (id === 'CASTLE') { kind = 'castle'; }
+    else { m = dungeonMonsters.find(x => x.id === id) || monsters.find(x => x.id === id); if (m && dungeonMonsters.includes(m)) kind = 'dungeon'; }
+    const dmg = serverDmg(p, data.skill);
+    if (kind === 'castle') {
+      if (dist(p, castle) > 220) return;
+      castle.siege = true; castle.hp = Math.max(0, castle.hp - dmg);
+      if (castle.hp <= 0) { castle.owner = p.guild || p.name; castle.hp = castle.maxHp; castle.siege = false;
+        io.emit('chat', { name: 'Σύστημα', msg: '🏰 Το κάστρο κατακτήθηκε από: ' + castle.owner }); }
+      io.emit('castleUpdate', castle); return;
+    }
+    if (!m || !m.alive) return;
+    if (dist(p, m) > (RANGE[p.class] || 60) + 30) return;
+    m.hp -= dmg;
+    if (m.hp <= 0) {
+      m.alive = false; gainXp(p, m.xp, m.gold);
+      p.questKills++;
+      if (p.questKills >= 5) { p.quest++; p.questKills = 0; p.gold += 100;
+        socket.emit('chat', { name: 'Σύστημα', msg: '✅ Αποστολή ολοκληρώθηκε! +100 χρυσά.' }); }
+      io.emit('chat', { name: 'Σύστημα', msg: p.name + ' σκότωσε: ' + m.name + ' (+' + m.gold + ' χρυσά)' });
+      if (kind === 'boss') io.emit('bossDead', { killer: p.name });
+      const respawnMs = (kind === 'boss' || kind === 'dboss') ? 120000 : 20000;
+      setTimeout(() => { m.hp = m.maxHp; m.alive = true; if (kind === 'boss') io.emit('bossSpawn', boss); broadcastMonsters(); }, respawnMs);
+    }
+    broadcastMonsters(); broadcastPlayers();
+  });
+
+  socket.on('heal', () => {
+    const p = players[socket.id]; if (!p) return;
+    p.hp = Math.min(p.maxHp, p.hp + 40 + p.level * 5); broadcastPlayers();
+  });
+  socket.on('usePotion', () => {
+    const p = players[socket.id]; if (!p) return;
+    if (p.potions <= 0) return socket.emit('chat', { name: 'Σύστημα', msg: 'Δεν έχεις φίλτρα! Αγόρασε από το μαγαζί (E).' });
+    p.potions--; p.hp = Math.min(p.maxHp, p.hp + 100); broadcastPlayers();
+  });
+  socket.on('toggleMount', () => {
+    const p = players[socket.id]; if (!p) return;
+    if (!p.mount) return socket.emit('chat', { name: 'Σύστημα', msg: 'Δεν έχεις άλογο. Αγόρασέ το 400 χρυσά.' });
+    p.mounted = !p.mounted; broadcastPlayers();
+  });
+  socket.on('teleport', (data) => {
+    const p = players[socket.id]; if (!p) return;
+    const where = typeof data === 'string' ? data : (data && data.where);
+    if (where === 'boss') { p.zone = 'world'; p.x = 820; p.y = 300; }
+    else { p.zone = 'world'; p.x = 150; p.y = 250; }
+    broadcastPlayers();
+  });
+  socket.on('enterDungeon', () => {
+    const p = players[socket.id]; if (!p) return;
+    if (p.zone === 'dungeon') { p.zone = 'world'; p.x = 500; p.y = 420; }
+    else {
+      if (Math.hypot(p.x - 500, p.y - 450) > 90)
+        return socket.emit('chat', { name: 'Σύστημα', msg: 'Πήγαινε στην πόρτα του dungeon (κάτω στη μέση) και πάτα F.' });
+      if (p.level < 3) return socket.emit('chat', { name: 'Σύστημα', msg: 'Dungeon: χρειάζεσαι επίπεδο 3+.' });
+      p.zone = 'dungeon'; p.x = 120; p.y = 250;
+    }
+    broadcastPlayers();
+  });
+  socket.on('buy', (data) => {
+    const p = players[socket.id]; if (!p) return;
+    const item = String((data && (data.item || data)) || '');
+    const price = SHOP[item];
+    if (!price) return;
+    if (p.gold < price) return socket.emit('chat', { name: 'Σύστημα', msg: 'Δεν έχεις αρκετά χρυσά (' + price + ').' });
+    p.gold -= price;
+    if (item === 'potion') p.potions++;
+    else if (item === 'sword') p.weapon++;
+    else if (item === 'pet') p.pet = true;
+    else if (item === 'mount') p.mount = true;
+    else if (item.startsWith('armor')) p.armor = Math.max(p.armor, +item.slice(5));
+    socket.emit('chat', { name: 'Μαγαζί', msg: 'Αγόρασες: ' + item + ' (-' + price + ' χρυσά)' });
+    broadcastPlayers();
+  });
+
+  socket.on('disconnect', async () => {
+    const p = players[socket.id]; if (!p) return;
+    delete players[socket.id];
+    try {
+      const user = await findUser(p.name) || { name: p.name };
+      Object.assign(user, { class: p.class, level: p.level, xp: p.xp, gold: p.gold, hp: p.hp,
+        maxHp: p.maxHp, weapon: p.weapon, armor: p.armor, pet: p.pet, mount: p.mount,
+        potions: p.potions, guild: p.guild, quest: p.quest, questKills: p.questKills,
+        x: p.x, y: p.y, color: p.color });
+      await saveUser(user);
+    } catch (e) { console.error('disconnect save error:', e.message); }
+    io.emit('playerLeft', socket.id);
+    broadcastPlayers();
+  });
+});
+
+// ---------- World tick: time, weather, monster AI, combat ----------
+setInterval(() => {
+  gameTime = (gameTime + 1) % 24;
+  if (Math.random() < 0.25) weather = ['clear', 'clear', 'rain', 'storm'][Math.floor(Math.random() * 4)];
+  io.emit('timeUpdate', { gameTime, weather });
+}, 60000);
+
+setInterval(() => { // 1s combat tick
+  const all = Object.values(players);
+  const fight = (m, zone) => {
+    if (!m.alive) return;
+    let nearest = null, nd = 1e9;
+    for (const p of all) { if (p.zone !== zone) continue; const d = dist(p, m); if (d < nd) { nd = d; nearest = p; } }
+    if (nearest && nd < 260) { // chase
+      const sp = nd > 46 ? 26 : 0;
+      if (sp) { m.x += (nearest.x - m.x) / nd * sp; m.y += (nearest.y - m.y) / nd * sp; }
+      m.x = clamp(m.x, 20, 980); m.y = clamp(m.y, 20, 480);
+      if (nd <= 52) hurtPlayer(nearest, m.dmg);
+      if (nearest.pet && nd < 120) m.hp -= 6; // pet wolf helps
+      if (m.hp <= 0 && m.alive) { m.alive = false; setTimeout(() => { m.hp = m.maxHp; m.alive = true; broadcastMonsters(); }, 30000); }
+    } else { // wander home
+      m.x += (m.tx - m.x) * 0.05; m.y += (m.ty - m.y) * 0.05;
+    }
+  };
+  monsters.forEach(m => fight(m, 'world'));
+  dungeonMonsters.forEach(m => fight(m, 'dungeon'));
+  fight(boss, 'world'); fight(dungeonBoss, 'dungeon');
+  if (all.length) { broadcastMonsters(); broadcastPlayers(); }
+}, 1000);
+
+connectDB().then(() => {
+  server.listen(PORT, () => console.log('🎮 Aetheria server: http://localhost:' + PORT + (db ? ' (MongoDB)' : ' (in-memory)')));
+});
