@@ -5,116 +5,249 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Aetheria</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:system-ui,Arial,sans-serif;background:#10141f;color:#fff;overflow-x:hidden}
-#wrap{max-width:1040px;margin:0 auto;padding:8px}
-h1{font-size:20px;margin:4px 0;text-align:center;color:#ffd54f}
-#login{background:#1b2338;border:2px solid #ffd54f;border-radius:14px;padding:16px;max-width:420px;margin:14px auto;text-align:center}
-#login input{width:100%;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #555;font-size:16px}
-.classBtn,.btn{background:#2c3a5e;color:#fff;border:2px solid #5b74b8;border-radius:10px;padding:10px 12px;margin:4px;cursor:pointer;font-size:15px}
-.classBtn.sel{background:#8a6d1f;border-color:#ffd54f}
-#playBtn{background:#2e7d32;border-color:#81c784;width:100%;font-size:18px;font-weight:700}
-#err{color:#ef9a9a;min-height:20px}
-#game{display:none}
-#stage{position:relative;width:min(100%,calc((100dvh - 46px)*2));aspect-ratio:2/1;background:#000;border-radius:10px;overflow:hidden;margin:0 auto}
-@media(orientation:landscape) and (max-height:520px){h1{display:none}#wrap{padding:2px;max-width:none}
-#stage{width:min(100vw,calc(100dvh*2));border-radius:0}}
-canvas{width:100%;height:100%;display:block}
-#hud{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:9px;font-size:13px;line-height:1.45;pointer-events:none}
-#timeBox{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:9px;font-size:13px;pointer-events:none}
-#joy{position:absolute;left:14px;bottom:14px;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.4);touch-action:none}
-#stick{position:absolute;left:36px;top:36px;width:46px;height:46px;border-radius:50%;background:rgba(255,213,79,.85)}
-#touchBtns{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:58px 58px;gap:8px}
-.tbtn{width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(44,58,94,.8);color:#fff;font-size:12px;font-weight:700;touch-action:none}
-.tbtn:active{background:#8a6d1f}
-.panel{background:#1b2338;border:1px solid #3c4c78;border-radius:12px;padding:10px;margin:8px 0}
-.panel input{padding:9px;border-radius:8px;border:1px solid #555;font-size:15px;max-width:100%}
-#chatLog{height:110px;overflow-y:auto;font-size:14px;line-height:1.5}
-#chatInput{width:100%}
-table{border-collapse:collapse}td,th{padding:4px 10px;border-bottom:1px solid #3c4c78;text-align:left}
-#shop{display:none;border-color:#ffd54f}
-#partyBox{display:none;border-color:#4fc3f7}
-#enchantFlash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .45s}
-.small{font-size:13px;color:#b9c4e4}
-@media(min-width:900px){#joy,#touchBtns{display:none}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0e18;color:#fff;
+ font-family:Georgia,'Times New Roman',serif}
+/* ============ LOGIN (fantasy) ============ */
+#login{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;padding:14px;overflow-y:auto;
+ background:
+  radial-gradient(ellipse 90% 55% at 50% 108%,rgba(255,150,50,.35),transparent 60%),
+  radial-gradient(ellipse 60% 40% at 80% 0%,rgba(120,90,255,.35),transparent 65%),
+  linear-gradient(180deg,#131a3a 0%,#2a2150 42%,#4a2c50 68%,#1a1226 100%)}
+#login:before{content:"";position:absolute;inset:auto 0 0 0;height:34vh;pointer-events:none;
+ background:linear-gradient(180deg,transparent,rgba(5,5,15,.9)),
+  repeating-linear-gradient(90deg,transparent 0 46px,rgba(10,10,26,.85) 46px 74px,transparent 74px 120px);
+ clip-path:polygon(0 62%,4% 62%,4% 30%,7% 30%,7% 52%,13% 52%,13% 18%,16% 6%,19% 18%,19% 55%,27% 55%,27% 38%,33% 38%,33% 60%,42% 60%,42% 26%,46% 12%,50% 26%,50% 58%,58% 58%,58% 34%,64% 34%,64% 56%,72% 56%,72% 20%,75% 8%,78% 20%,78% 54%,86% 54%,86% 40%,92% 40%,92% 62%,100% 62%,100% 100%,0 100%)}
+#login h1{font-size:clamp(38px,9vw,64px);margin:0;letter-spacing:6px;color:#ffd54f;z-index:1;
+ text-shadow:0 0 24px rgba(255,170,0,.65),0 3px 0 #7a4d00,0 6px 14px #000}
+#login .sub{color:#d8ccff;letter-spacing:3px;margin:2px 0 14px;z-index:1;text-shadow:0 2px 6px #000}
+#loginCard{z-index:1;width:min(560px,96vw);background:rgba(16,14,34,.88);border:2px solid #b8860b;
+ border-radius:16px;padding:16px 18px;box-shadow:0 0 0 3px rgba(0,0,0,.55),0 18px 50px rgba(0,0,0,.8),inset 0 0 40px rgba(90,60,180,.25)}
+#loginCard input{width:100%;padding:12px;margin:5px 0;border-radius:9px;font-size:16px;
+ background:#0d0b1e;color:#ffe9b0;border:1px solid #8a6d2f;outline:none}
+#loginCard input:focus{border-color:#ffd54f;box-shadow:0 0 10px rgba(255,200,60,.45)}
+#classRow{display:flex;gap:10px;margin:10px 0}
+.classBtn{flex:1;background:linear-gradient(180deg,#2b2450,#171233);color:#e8ddff;cursor:pointer;
+ border:2px solid #5b4a8a;border-radius:12px;padding:8px 4px 6px;font-family:inherit;font-size:15px}
+.classBtn canvas{display:block;margin:0 auto}
+.classBtn.sel{border-color:#ffd54f;background:linear-gradient(180deg,#5a4310,#2b1f08);
+ box-shadow:0 0 16px rgba(255,200,60,.55);color:#ffe9b0}
+#playBtn{width:100%;padding:15px;font-size:20px;font-weight:700;letter-spacing:2px;cursor:pointer;
+ font-family:inherit;color:#2b1a00;border:2px solid #ffe082;border-radius:12px;
+ background:linear-gradient(180deg,#ffe082,#ffb300 55%,#e65100);
+ box-shadow:0 6px 20px rgba(255,150,0,.45),inset 0 1px 0 #fff8}
+#playBtn:active{transform:translateY(2px)}
+#err{color:#ff9e9e;min-height:20px;text-align:center}
+.small{font-size:13px;color:#b9c4e4;text-align:center}
+/* ============ GAME / MMO HUD ============ */
+#game{display:none;position:fixed;inset:0}
+#stage{position:absolute;inset:0;overflow:hidden;background:#1c2b1a}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hudPanel{background:linear-gradient(180deg,rgba(24,20,44,.88),rgba(10,8,24,.88));
+ border:2px solid #b8860b;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.6),inset 0 0 18px rgba(90,60,180,.25)}
+/* top-left portrait + bars */
+#playerFrame{position:absolute;top:8px;left:8px;display:flex;gap:8px;padding:7px 10px 8px 7px;z-index:6;pointer-events:none}
+#portrait{width:56px;height:56px;border-radius:50%;border:3px solid #ffd54f;flex:none;
+ display:flex;align-items:center;justify-content:center;font-size:30px;
+ background:radial-gradient(circle at 35% 30%,#7e6bc4,#2b2150 70%);box-shadow:0 0 12px rgba(255,200,60,.5)}
+#pfInfo{min-width:168px}
+#pfName{font-weight:700;color:#ffe9b0;font-size:15px;text-shadow:0 1px 3px #000;white-space:nowrap}
+.barWrap{position:relative;height:15px;margin-top:3px;background:rgba(0,0,0,.75);
+ border:1px solid #000;border-radius:7px;overflow:hidden}
+.barFill{position:absolute;inset:0;width:100%;transition:width .25s}
+#hpFill{background:linear-gradient(180deg,#ff8a80,#c62828 55%,#7f0000)}
+#mpFill{background:linear-gradient(180deg,#82b1ff,#1565c0 55%,#0d2a6b)}
+.barWrap.xp{height:9px}#xpFill{background:linear-gradient(180deg,#ea80fc,#8e24aa)}
+.barTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+ font-size:11px;font-weight:700;text-shadow:0 1px 2px #000;letter-spacing:.5px}
+#pfGold{font-size:12.5px;color:#ffd54f;margin-top:3px;text-shadow:0 1px 3px #000}
+/* target frame top-center */
+#targetFrame{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:6;
+ padding:6px 14px 8px;min-width:210px;text-align:center;display:none;pointer-events:none}
+#targetName{font-weight:700;color:#ffcdd2;font-size:15px;text-shadow:0 1px 3px #000}
+#targetHpFill{background:linear-gradient(180deg,#ff8a80,#c62828 55%,#7f0000)}
+/* minimap + quest tracker top-right */
+#mapBox{position:absolute;top:8px;right:8px;z-index:6;padding:5px;pointer-events:none}
+#minimap{display:block;width:168px;height:94px;border-radius:8px}
+#timeBox{font-size:11.5px;text-align:center;color:#d8ccff;padding-top:3px}
+#questTracker{position:absolute;top:150px;right:8px;z-index:6;padding:7px 11px;max-width:205px;
+ font-size:13px;line-height:1.5;pointer-events:none;color:#ffe9b0}
+#questTracker b{color:#ffd54f}
+/* party frames under player frame */
+#partyFrames{position:absolute;top:104px;left:8px;z-index:6;display:none;flex-direction:column;gap:5px;pointer-events:none}
+.partyMember{padding:4px 9px;font-size:12px;min-width:150px}
+.partyMember .barWrap{height:10px}
+/* skill bar bottom-center */
+#skillBar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:7;
+ display:flex;gap:7px;padding:7px}
+.skill{position:relative;width:58px;height:58px;border-radius:12px;cursor:pointer;overflow:hidden;
+ border:2px solid #b8860b;color:#fff;font-family:inherit;
+ background:radial-gradient(circle at 35% 28%,#4a3d85,#171233 75%);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.skill .ic{font-size:24px;line-height:1.05;text-shadow:0 2px 5px #000}
+.skill .lb{font-size:10px;color:#ffe9b0}
+.skill .cd{position:absolute;inset:0;pointer-events:none;
+ background:conic-gradient(rgba(0,0,0,.78) calc(var(--cd,0)*1turn),transparent 0)}
+.skill .key{position:absolute;top:2px;left:5px;font-size:10px;color:#ffd54f;font-weight:700}
+.skill:active{border-color:#ffe082}
+/* joystick bottom-left */
+#joy{position:absolute;left:16px;bottom:18px;width:124px;height:124px;border-radius:50%;z-index:7;
+ background:radial-gradient(circle,rgba(255,255,255,.10),rgba(20,16,44,.45));
+ border:2px solid rgba(255,213,79,.55);touch-action:none}
+#stick{position:absolute;left:38px;top:38px;width:48px;height:48px;border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#ffe082,#b8860b 75%);box-shadow:0 4px 12px rgba(0,0,0,.6)}
+/* side menu right */
+#sideMenu{position:absolute;right:8px;bottom:92px;z-index:7;display:flex;flex-direction:column;gap:6px}
+.menuBtn{width:56px;height:52px;border-radius:12px;cursor:pointer;color:#ffe9b0;font-family:inherit;
+ border:2px solid #8a6d2f;background:linear-gradient(180deg,rgba(43,36,80,.92),rgba(18,14,40,.92));
+ display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px}
+.menuBtn .ic{font-size:20px;line-height:1.1}
+.menuBtn.on{border-color:#ffd54f;box-shadow:0 0 12px rgba(255,200,60,.6)}
+/* drawer panels */
+#drawer{position:absolute;right:72px;bottom:92px;z-index:8;width:min(340px,86vw);max-height:72vh;
+ overflow-y:auto;padding:12px 14px;display:none}
+#drawer h3{margin:2px 0 8px;color:#ffd54f;font-size:16px}
+#drawer .btn{background:linear-gradient(180deg,#3a2f6b,#1d1740);color:#ffe9b0;border:1.5px solid #8a6d2f;
+ border-radius:9px;padding:8px 10px;margin:3px;cursor:pointer;font-family:inherit;font-size:14px}
+#drawer .btn:active{border-color:#ffd54f}
+#drawer input{padding:9px;border-radius:8px;border:1px solid #8a6d2f;font-size:15px;max-width:100%;
+ background:#0d0b1e;color:#ffe9b0;margin:3px 0}
+.drawerSec{display:none}.drawerSec.on{display:block}
+table{border-collapse:collapse}td,th{padding:4px 9px;border-bottom:1px solid #4a3d85;text-align:left;font-size:14px}
+/* chat bottom-left above joystick */
+#chatBox{position:absolute;left:8px;bottom:152px;z-index:6;width:min(330px,62vw);padding:7px 10px}
+#chatLog{height:96px;overflow-y:auto;font-size:13px;line-height:1.45;text-shadow:0 1px 2px #000}
+#chatInput{width:100%;margin-top:5px;padding:8px;border-radius:8px;border:1px solid #8a6d2f;
+ background:rgba(8,6,20,.9);color:#fff;font-size:14px}
+#enchantFlash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .45s;z-index:5}
+#rotateHint{display:none;position:absolute;inset:auto 0 46% 0;z-index:9;text-align:center;
+ font-size:17px;color:#ffe9b0;text-shadow:0 2px 8px #000;pointer-events:none}
+@media(orientation:portrait){#rotateHint{display:block}
+ #questTracker{display:none}#minimap{width:120px;height:68px}#mapBox{top:104px}
+ #chatBox{bottom:190px}.skill{width:50px;height:50px}}
+@media(max-height:430px){#questTracker{top:132px;font-size:12px}#chatLog{height:64px}
+ #partyFrames{top:96px}.skill{width:52px;height:52px}#joy{width:108px;height:108px}
+ #stick{left:32px;top:32px}}
 </style>
 </head>
 <body>
-<div id="wrap">
-<h1>⚔️ Aetheria</h1>
 <div id="login">
-  <h2>Είσοδος / Νέος παίκτης</h2>
-  <input id="nameIn" maxlength="16" placeholder="Όνομα ήρωα" autocomplete="username">
-  <input id="passIn" type="password" maxlength="64" placeholder="Κωδικός" autocomplete="current-password">
-  <div>
-    <button class="classBtn sel" data-cls="Fighter">🗡️ Μαχητής</button>
-    <button class="classBtn" data-cls="Mage">🔮 Μάγος</button>
-    <button class="classBtn" data-cls="Archer">🏹 Τοξότρια</button>
+  <h1>AETHERIA</h1>
+  <div class="sub">⚔ MMORPG · ONLINE ΚΟΣΜΟΣ ⚔</div>
+  <div class="sub" style="font-size:13px;letter-spacing:1px;margin-top:-8px">👥 Πολλοί παίκτες online · 🏰 Guild &amp; Πολιορκία Κάστρου · 👥 Party · 🚪 Dungeon · 🐉 Boss · 📜 Αποστολές · 🏆 Κατάταξη · ✨ Enchant</div>
+  <div id="loginCard">
+    <input id="nameIn" maxlength="16" placeholder="Όνομα ήρωα" autocomplete="username">
+    <input id="passIn" type="password" maxlength="64" placeholder="Κωδικός" autocomplete="current-password">
+    <div id="classRow">
+      <button class="classBtn sel" data-cls="Fighter"><canvas class="clsPreview" data-cls="Fighter" width="104" height="118"></canvas>🗡️ Μαχητής</button>
+      <button class="classBtn" data-cls="Mage"><canvas class="clsPreview" data-cls="Mage" width="104" height="118"></canvas>🔮 Μάγος</button>
+      <button class="classBtn" data-cls="Archer"><canvas class="clsPreview" data-cls="Archer" width="104" height="118"></canvas>🏹 Τοξότρια</button>
+    </div>
+    <div id="err"></div>
+    <button id="playBtn">▶ ΠΑΙΞΕ ONLINE</button>
+    <p class="small">Νέο όνομα = νέος λογαριασμός αυτόματα. Κράτα τον κωδικό σου.</p>
   </div>
-  <div id="err"></div>
-  <button id="playBtn" class="btn">▶ ΠΑΙΞΕ ONLINE</button>
-  <p class="small">Νέο όνομα = νέος λογαριασμός αυτόματα. Κράτα τον κωδικό σου.</p>
 </div>
 <div id="game">
-  <div id="stage">
-    <canvas id="cv" width="1000" height="500"></canvas>
-    <div id="hud"></div><div id="timeBox"></div><div id="enchantFlash"></div>
-    <canvas id="minimap" width="150" height="75" style="position:absolute;top:42px;right:6px;width:150px;height:75px;background:rgba(0,0,0,.55);border:2px solid rgba(255,213,79,.7);border-radius:9px;pointer-events:none"></canvas>
-    <div id="joy"><div id="stick"></div></div>
-    <div id="touchBtns">
-      <button class="tbtn" id="tAtk">⚔️<br>Επίθ.</button>
-      <button class="tbtn" id="tSkill">✨<br>Skill</button>
-      <button class="tbtn" id="tPot">🧪<br>Φίλτρο</button>
-      <button class="tbtn" id="tShop">🛒<br>Μαγαζί</button>
-      <button class="tbtn" id="tDung">🚪<br>Dungeon</button>
-      <button class="tbtn" id="tMount">🐴<br>Άλογο</button>
+ <div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="enchantFlash"></div>
+  <div id="rotateHint">🔄 Γύρνα το κινητό οριζόντια για καλύτερη θέα</div>
+  <div id="playerFrame" class="hudPanel">
+    <div id="portrait">🗡️</div>
+    <div id="pfInfo">
+      <div id="pfName">Ήρωας</div>
+      <div class="barWrap"><div class="barFill" id="hpFill"></div><div class="barTxt" id="hpTxt"></div></div>
+      <div class="barWrap"><div class="barFill" id="mpFill"></div><div class="barTxt" id="mpTxt"></div></div>
+      <div class="barWrap xp"><div class="barFill" id="xpFill"></div></div>
+      <div id="pfGold"></div>
     </div>
   </div>
-  <p class="small">WASD/βέλη κίνηση · SPACE επίθεση · 1/2 skills · 3 θεραπεία · Q φίλτρο · R άλογο · T πόλη · Shift+T boss · F dungeon · E μαγαζί (κοντά στον έμπορο). Στο κινητό: μοχλός αριστερά + κουμπιά δεξιά.</p>
-  <div class="panel" id="shop">
-    <b>🛒 Μαγαζί (χρυσά του παιχνιδιού, όχι πραγματικά χρήματα)</b><br>
-    <button class="btn" data-buy="potion">🧪 Φίλτρο — 30</button>
-    <button class="btn" data-buy="sword">🗡️ Σπαθί +1 — 100</button>
-    <button class="btn" data-buy="armor1">🛡️ Πανοπλία 1 — 80</button>
-    <button class="btn" data-buy="armor2">🛡️ Πανοπλία 2 — 200</button>
-    <button class="btn" data-buy="armor3">🛡️ Πανοπλία 3 — 500</button>
-    <button class="btn" data-buy="pet">🐺 Λύκος — 300</button>
-    <button class="btn" data-buy="mount">🐴 Άλογο — 400</button>
-    <button class="btn" data-buy="scroll">📜 Enchant Scroll — 150</button>
+  <div id="partyFrames"></div>
+  <div id="targetFrame" class="hudPanel">
+    <div id="targetName">Στόχος</div>
+    <div class="barWrap"><div class="barFill" id="targetHpFill"></div><div class="barTxt" id="targetHpTxt"></div></div>
   </div>
-  <div class="panel"><b>💬 Συνομιλία</b> <span class="small">(/g μήνυμα = μόνο guild)</span>
+  <div id="mapBox" class="hudPanel">
+    <canvas id="minimap" width="336" height="188"></canvas>
+    <div id="timeBox"></div>
+  </div>
+  <div id="questTracker" class="hudPanel"></div>
+  <div id="chatBox" class="hudPanel">
     <div id="chatLog"></div>
-    <input id="chatInput" maxlength="200" placeholder="Γράψε και πάτα Enter…">
+    <input id="chatInput" maxlength="200" placeholder="Chat… (/g = guild)">
   </div>
-  <div class="panel"><b>🏰 Guild</b><br>
-    <input id="guildIn" maxlength="20" placeholder="Όνομα guild">
-    <button class="btn" id="gCreate">Δημιουργία (200 χρυσά)</button>
-    <button class="btn" id="gJoin">Μπες</button>
-    <button class="btn" id="gLeave">Βγες</button>
-    <button class="btn" id="rankBtn">🏆 Κατάταξη Top 10</button>
-    <div id="ranking"></div>
+  <div id="joy"><div id="stick"></div></div>
+  <div id="skillBar" class="hudPanel">
+    <button class="skill" id="skAtk"><span class="key">␣</span><span class="ic">⚔️</span><span class="lb">Επίθεση</span><span class="cd"></span></button>
+    <button class="skill" id="sk1"><span class="key">1</span><span class="ic">💥</span><span class="lb">Χτύπημα</span><span class="cd"></span></button>
+    <button class="skill" id="sk2"><span class="key">2</span><span class="ic">🔥</span><span class="lb">Δύναμη</span><span class="cd"></span></button>
+    <button class="skill" id="skHeal"><span class="key">3</span><span class="ic">💚</span><span class="lb">Θεραπεία</span><span class="cd"></span></button>
+    <button class="skill" id="skPot"><span class="key">Q</span><span class="ic">🧪</span><span class="lb" id="potLb">Φίλτρο</span><span class="cd"></span></button>
   </div>
-  <div class="panel"><b>👥 Party</b> <span class="small">(μοίρασμα XP +20% bonus κοντά)</span><br>
-    <input id="partyIn" maxlength="16" placeholder="Όνομα παίκτη">
-    <button class="btn" id="partyInviteBtn">📩 Κάλεσε σε Party</button>
-    <button class="btn" id="partyLeaveBtn">Βγες από Party</button>
-    <div id="partyList" class="small">Δεν είσαι σε party.</div>
+  <div id="sideMenu">
+    <button class="menuBtn" data-sec="shopSec"><span class="ic">🛒</span>Μαγαζί</button>
+    <button class="menuBtn" data-sec="bagSec"><span class="ic">🎒</span>Τσάντα</button>
+    <button class="menuBtn" data-sec="partySec"><span class="ic">👥</span>Party</button>
+    <button class="menuBtn" data-sec="guildSec"><span class="ic">🏰</span>Guild</button>
+    <button class="menuBtn" data-sec="guildSec"><span class="ic">🏆</span>Top</button>
+    <button class="menuBtn" id="chatToggle"><span class="ic">💬</span>Chat</button>
   </div>
-  <div class="panel"><b>✨ Enchant Όπλου</b> <span class="small" id="enchantInfo"></span><br>
-    <button class="btn" id="enchantBtn">✨ Enchant (1 Scroll)</button>
-    <span class="small">+0→+3 σίγουρο · μετά ρίσκο, αποτυχία = -1 (δεν σπάει) · κάθε + = +5 ζημιά</span>
+  <div id="drawer" class="hudPanel">
+    <section class="drawerSec" id="shopSec">
+      <h3>🛒 Μαγαζί</h3>
+      <div class="small" style="text-align:left">Χρυσά του παιχνιδιού, όχι πραγματικά χρήματα. Κοντά στον έμπορο της πόλης.</div>
+      <button class="btn" data-buy="potion">🧪 Φίλτρο — 30</button>
+      <button class="btn" data-buy="sword">🗡️ Σπαθί +1 — 100</button>
+      <button class="btn" data-buy="armor1">🛡️ Πανοπλία 1 — 80</button>
+      <button class="btn" data-buy="armor2">🛡️ Πανοπλία 2 — 200</button>
+      <button class="btn" data-buy="armor3">🛡️ Πανοπλία 3 — 500</button>
+      <button class="btn" data-buy="pet">🐺 Λύκος — 300</button>
+      <button class="btn" data-buy="mount">🐴 Άλογο — 400</button>
+      <button class="btn" data-buy="scroll">📜 Enchant Scroll — 150</button>
+    </section>
+    <section class="drawerSec" id="bagSec">
+      <h3>🎒 Τσάντα &amp; Enchant</h3>
+      <div id="bagInfo" style="line-height:1.7"></div>
+      <button class="btn" id="enchantBtn">✨ Enchant Όπλου (1 Scroll)</button>
+      <div class="small" style="text-align:left" id="enchantInfo"></div>
+      <div class="small" style="text-align:left">+0→+3 σίγουρο · μετά ρίσκο, αποτυχία = -1 (δεν σπάει) · κάθε + = +5 ζημιά</div>
+      <hr style="border-color:#4a3d85">
+      <button class="btn" id="mountBtn">🐴 Άλογο (R)</button>
+      <button class="btn" id="cityBtn">🏰 Πόλη (T)</button>
+      <button class="btn" id="bossBtn">🐉 Boss (Shift+T)</button>
+      <button class="btn" id="dungBtn">🚪 Dungeon (F)</button>
+      <hr style="border-color:#4a3d85">
+      <h3>🔑 Αλλαγή κωδικού</h3>
+      <input id="newPass" type="password" maxlength="64" placeholder="Νέος κωδικός">
+      <button class="btn" id="passBtn">Αλλαγή</button> <span id="passMsg"></span>
+    </section>
+    <section class="drawerSec" id="partySec">
+      <h3>👥 Party</h3>
+      <div class="small" style="text-align:left">Μοίρασμα XP +20% bonus όταν είστε κοντά.</div>
+      <input id="partyIn" maxlength="16" placeholder="Όνομα παίκτη">
+      <button class="btn" id="partyInviteBtn">📩 Κάλεσε σε Party</button>
+      <button class="btn" id="partyLeaveBtn">Βγες από Party</button>
+      <div id="partyList" class="small" style="text-align:left">Δεν είσαι σε party.</div>
+    </section>
+    <section class="drawerSec" id="guildSec">
+      <h3>🏰 Guild</h3>
+      <input id="guildIn" maxlength="20" placeholder="Όνομα guild">
+      <button class="btn" id="gCreate">Δημιουργία (200 χρυσά)</button>
+      <button class="btn" id="gJoin">Μπες</button>
+      <button class="btn" id="gLeave">Βγες</button>
+      <button class="btn" id="rankBtn">🏆 Κατάταξη Top 10</button>
+      <div id="ranking"></div>
+    </section>
   </div>
-  <div class="panel"><b>🔑 Αλλαγή κωδικού</b><br>
-    <input id="newPass" type="password" maxlength="64" placeholder="Νέος κωδικός">
-    <button class="btn" id="passBtn">Αλλαγή</button> <span id="passMsg"></span>
-  </div>
-</div>
+ </div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const cv=$('cv'),ctx=cv.getContext('2d');
+const cv=$('cv');let ctx=cv.getContext('2d');
 const socket=io();
 let me=null,myId=null,selClass='Fighter';
 let players={},monsters=[],dungeonMonsters=[],boss=null,dungeonBoss=null,castle=null;
@@ -133,7 +266,7 @@ $('playBtn').onclick=()=>{
   socket.emit('join',{name,password,class:selClass,color:COLORS[Math.floor(Math.random()*COLORS.length)]});
 };
 socket.on('loginError',m=>$('err').textContent=m);
-socket.on('loginOk',p=>{me=p;myId=p.id;$('login').style.display='none';$('game').style.display='block';
+socket.on('loginOk',p=>{me=p;myId=p.id;$('login').style.display='none';$('game').style.display='block';resize();cam.x=p.x;cam.y=p.y;
   anim[myId]={phase:0,lastX:p.x,lastY:p.y,dir:1,moving:false,attackT:0,rx:p.x,ry:p.y};updateHud();});
 socket.on('init',d=>{monsters=d.monsters||[];dungeonMonsters=d.dungeonMonsters||[];boss=d.boss;dungeonBoss=d.dungeonBoss;
   castle=d.castle;gameTime=d.gameTime;weather=d.weather;(d.players||[]).forEach(p=>players[p.id]=p);});
@@ -188,6 +321,7 @@ socket.on('partyInvited',d=>{
     socket.emit('partyAccept',{partyId:d.partyId});
 });
 socket.on('partyUpdate',d=>{
+  renderPartyFrames((d&&d.members)||[]);
   const box=$('partyList');box.textContent='';
   const members=(d&&d.members)||[];
   if(!members.length){box.textContent='Δεν είσαι σε party.';return;}
@@ -215,16 +349,54 @@ socket.on('enchantResult',d=>{
   addChat('Enchant',enchantFxOk?'✨ Το όπλο έγινε +'+d.enchant+'!':'💥 Απέτυχε, έπεσε στο +'+d.enchant);
   if(me){me.enchant=d.enchant;if(d.scrolls!=null)me.scrolls=d.scrolls;updateHud();}
 });
+let mp=100;
+function maxMp(){return 100+((me&&me.level)||1)*12;}
 function updateHud(){
   if(!me)return;
-  $('hud').textContent='';
-  const lines=[me.name+' · Επίπεδο '+me.level+' ('+me.class+')',
-    '❤️ '+Math.max(0,Math.round(me.hp))+'/'+me.maxHp+'  ⭐ XP '+me.xp+'/'+(me.level*100),
-    '🪙 '+me.gold+' χρυσά  🧪 x'+me.potions+'  🗡️ +'+me.weapon+' ✨+'+(me.enchant||0)+'  📜 x'+(me.scrolls||0)+'  🛡️ '+me.armor+'  ⚔️ '+getDmg(1),
-    '📜 Αποστολή: σκότωσε 5 τέρατα ('+(me.questKills||0)+'/5)'+(me.guild?'  🏰 '+me.guild:'')];
-  lines.forEach((s,i)=>{if(i)$('hud').appendChild(document.createElement('br'));
-    $('hud').appendChild(document.createTextNode(s));});
+  $('portrait').textContent=me.class==='Mage'?'🔮':me.class==='Archer'?'🏹':'🗡️';
+  $('pfName').textContent=me.name+'  ·  Επ. '+me.level+(me.guild?'  ['+me.guild+']':'');
+  const hpPct=Math.max(0,Math.min(100,100*me.hp/me.maxHp));
+  $('hpFill').style.width=hpPct+'%';
+  $('hpTxt').textContent='HP '+Math.max(0,Math.round(me.hp))+' / '+me.maxHp;
+  mp=Math.min(mp,maxMp());
+  $('mpFill').style.width=(100*mp/maxMp())+'%';
+  $('mpTxt').textContent='MP '+Math.floor(mp)+' / '+maxMp();
+  $('xpFill').style.width=Math.min(100,100*me.xp/(me.level*100))+'%';
+  $('pfGold').textContent='🪙 '+me.gold+'   🧪 x'+me.potions+'   📜 x'+(me.scrolls||0)+'   ✨ +'+(me.enchant||0);
+  $('potLb').textContent='Φίλτρο x'+me.potions;
+  $('questTracker').textContent='';
+  const qt=document.createElement('div');
+  const qb=document.createElement('b');qb.textContent='📜 Αποστολή';qt.appendChild(qb);
+  qt.appendChild(document.createElement('br'));
+  qt.appendChild(document.createTextNode('Σκότωσε τέρατα: '+(me.questKills||0)+' / 5'));
+  qt.appendChild(document.createElement('br'));
+  qt.appendChild(document.createTextNode('⚔️ Ζημιά '+getDmg(1)+' · 🛡️ '+me.armor+' · 🗡️ +'+me.weapon));
+  qt.appendChild(document.createElement('br'));
+  qt.appendChild(document.createTextNode('🌍 MMORPG · 👥 '+Object.keys(players).length+' παίκτες online'));
+  qt.appendChild(document.createElement('br'));
+  qt.appendChild(document.createTextNode(castle?(castle.siege?'🔥 ΠΟΛΙΟΡΚΙΑ ΚΑΣΤΡΟΥ ΤΩΡΑ!':'🏰 Κάστρο: '+(castle.owner||'κανένας')):'🏰 Κάστρο'));
+  qt.appendChild(document.createElement('br'));
+  const bb=me.zone==='dungeon'?dungeonBoss:boss;
+  qt.appendChild(document.createTextNode(bb&&bb.alive?'🐉 Boss ζωντανό!':'🐉 Boss: αναμονή…'));
+  $('questTracker').appendChild(qt);
+  $('bagInfo').textContent='🪙 Χρυσά: '+me.gold+' · 🧪 Φίλτρα: '+me.potions+
+    ' · 📜 Scrolls: '+(me.scrolls||0)+' · 🗡️ Όπλο +'+me.weapon+' ✨+'+(me.enchant||0)+
+    ' · 🛡️ Πανοπλία '+me.armor+(me.pet?' · 🐺 Λύκος':'')+(me.mount?' · 🐴 Άλογο':'');
   $('enchantInfo').textContent='Όπλο +'+(me.enchant||0)+' · Scrolls: '+(me.scrolls||0);
+}
+function renderPartyFrames(members){
+  const box=$('partyFrames');box.textContent='';
+  const others=members.filter(m=>m.id!==myId);
+  box.style.display=others.length?'flex':'none';
+  others.forEach(m=>{
+    const d=document.createElement('div');d.className='partyMember hudPanel';
+    const nm=document.createElement('div');nm.textContent='👥 '+m.name+' · Επ. '+m.level;d.appendChild(nm);
+    const w=document.createElement('div');w.className='barWrap';
+    const f=document.createElement('div');f.className='barFill';
+    f.style.background='linear-gradient(180deg,#a5d6a7,#2e7d32)';
+    f.style.width=Math.max(0,Math.min(100,100*m.hp/(m.maxHp||1)))+'%';
+    w.appendChild(f);d.appendChild(w);box.appendChild(d);
+  });
 }
 
 // ---------- Input ----------
@@ -232,49 +404,102 @@ let joyVec={x:0,y:0};
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;
   keys[e.key.toLowerCase()]=true;
-  if(e.key===' '){e.preventDefault();attack(1);}
-  else if(e.key==='1')attack(1);
-  else if(e.key==='2')attack(2);
-  else if(e.key==='3')socket.emit('heal');
-  else if(e.key.toLowerCase()==='q')socket.emit('usePotion');
+  if(e.key===' '){e.preventDefault();useSkill('atk');}
+  else if(e.key==='1')useSkill('s1');
+  else if(e.key==='2')useSkill('s2');
+  else if(e.key==='3')useSkill('heal');
+  else if(e.key.toLowerCase()==='q')useSkill('pot');
   else if(e.key.toLowerCase()==='r')socket.emit('toggleMount');
   else if(e.key.toLowerCase()==='t')socket.emit('teleport',{where:e.shiftKey?'boss':'city'});
   else if(e.key.toLowerCase()==='f')socket.emit('enterDungeon');
   else if(e.key.toLowerCase()==='e')toggleShop();
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function toggleShop(){
-  if(!me)return;
-  const near=Math.hypot(me.x-150,me.y-150)<130;
-  $('shop').style.display=($('shop').style.display==='block'||!near)?'none':'block';
-  if(!near)addChat('Σύστημα','Πήγαινε κοντά στον έμπορο στην πόλη για μαγαζί.');
+function toggleShop(){openDrawer('shopSec');
+  if(me&&Math.hypot(me.x-150,me.y-150)>=170)
+    addChat('Σύστημα','Πήγαινε κοντά στον έμπορο στην πόλη για μαγαζί.');}
+function openDrawer(sec){
+  const dr=$('drawer');
+  const already=dr.style.display==='block'&&$(sec).classList.contains('on');
+  document.querySelectorAll('.drawerSec').forEach(x=>x.classList.toggle('on',x.id===sec));
+  document.querySelectorAll('.menuBtn[data-sec]').forEach(b=>b.classList.toggle('on',b.dataset.sec===sec&&!already));
+  dr.style.display=already?'none':'block';
 }
+document.querySelectorAll('.menuBtn[data-sec]').forEach(b=>b.onclick=()=>openDrawer(b.dataset.sec));
+$('chatToggle').onclick=()=>{const c=$('chatBox');
+  c.style.display=c.style.display==='none'?'block':'none';};
+$('mountBtn').onclick=()=>socket.emit('toggleMount');
+$('cityBtn').onclick=()=>socket.emit('teleport',{where:'city'});
+$('bossBtn').onclick=()=>socket.emit('teleport',{where:'boss'});
+$('dungBtn').onclick=()=>socket.emit('enterDungeon');
 const RANGE={Fighter:60,Mage:150,Archer:180};
 const BASE_DMG={Fighter:20,Mage:30,Archer:18};
 function getDmg(skill){if(!me)return 0;
   const b=(BASE_DMG[me.class]||20)+(me.weapon||0)*5+(me.enchant||0)*5+(me.level||1)*2;
   return skill===2?b*2:b;}
+let target=null; // {kind:'monster'|'player'|'castle',id}
+const fx=[]; // floating hit effects {x,y,t0,text,col}
+function targetObj(){
+  if(!target||!me)return null;
+  if(target.kind==='castle')return castle?{...castle,name:'🏰 Κάστρο',alive:true}:null;
+  if(target.kind==='player'){const p=players[target.id];
+    return p&&p.zone===me.zone?p:null;}
+  const list=me.zone==='dungeon'?[...dungeonMonsters,dungeonBoss]:[...monsters,boss];
+  const m=list.find(x=>x&&x.id===target.id);
+  return m&&m.alive?m:null;
+}
 function attack(skill){
   if(!me)return;
   const a=anim[myId];if(a)a.attackT=performance.now();
   const range=(RANGE[me.class]||60)+25;
+  const t=targetObj();
+  if(t&&Math.hypot(t.x-me.x,t.y-me.y)<=range+(target.kind==='castle'?170:0)){
+    if(a)a.dir=t.x>=me.x?1:-1;
+    fx.push({x:t.x,y:t.y-70,t0:performance.now(),text:'-'+getDmg(skill),col:skill===2?'#ffb74d':'#fff59d'});
+    if(target.kind==='player')socket.emit('attackPlayer',{targetId:t.id,skill});
+    else socket.emit('attackMonster',{id:target.kind==='castle'?'CASTLE':t.id,skill});
+    return true;
+  }
+  if(t){moveTarget={x:t.x,y:t.y};autoAtk=true;return false;} // walk to target first
   const list=me.zone==='dungeon'?[...dungeonMonsters,dungeonBoss]:[...monsters,boss];
   let best=null,bd=1e9;
   list.forEach(m=>{if(m&&m.alive){const d=Math.hypot(m.x-me.x,m.y-me.y);if(d<bd){bd=d;best=m;}}});
-  if(best&&bd<=range)return socket.emit('attackMonster',{id:best.id,skill});
-  if(castle&&me.zone!=='dungeon'&&Math.hypot(castle.x-me.x,castle.y-me.y)<230)
-    return socket.emit('attackMonster',{id:'CASTLE',skill});
+  if(best&&bd<=range){target={kind:'monster',id:best.id};
+    fx.push({x:best.x,y:best.y-70,t0:performance.now(),text:'-'+getDmg(skill),col:'#fff59d'});
+    return socket.emit('attackMonster',{id:best.id,skill}),true;}
+  if(castle&&me.zone!=='dungeon'&&Math.hypot(castle.x-me.x,castle.y-me.y)<230){
+    target={kind:'castle',id:'CASTLE'};
+    return socket.emit('attackMonster',{id:'CASTLE',skill}),true;}
   let bp=null;bd=1e9;
   Object.values(players).forEach(p=>{if(p.id!==myId&&p.zone===me.zone){
     const d=Math.hypot(p.x-me.x,p.y-me.y);if(d<bd){bd=d;bp=p;}}});
-  if(bp&&bd<=range)socket.emit('attackPlayer',{targetId:bp.id,skill});
+  if(bp&&bd<=range){target={kind:'player',id:bp.id};
+    socket.emit('attackPlayer',{targetId:bp.id,skill});return true;}
+  if(best){target={kind:'monster',id:best.id};moveTarget={x:best.x,y:best.y};autoAtk=true;}
+  return false;
 }
-$('tAtk').onclick=()=>attack(1);
-$('tSkill').onclick=()=>attack(2);
-$('tPot').onclick=()=>socket.emit('usePotion');
-$('tShop').onclick=toggleShop;
-$('tDung').onclick=()=>socket.emit('enterDungeon');
-$('tMount').onclick=()=>socket.emit('toggleMount');
+const SKILLS={atk:{cd:650,mp:0,el:'skAtk',fn:()=>attack(1)},
+  s1:{cd:1400,mp:6,el:'sk1',fn:()=>attack(1)},
+  s2:{cd:5000,mp:28,el:'sk2',fn:()=>attack(2)},
+  heal:{cd:6000,mp:20,el:'skHeal',fn:()=>socket.emit('heal')},
+  pot:{cd:3000,mp:0,el:'skPot',fn:()=>socket.emit('usePotion')}};
+const cdUntil={};
+function useSkill(k){
+  if(!me)return;const sk=SKILLS[k],now=performance.now();
+  if(now<(cdUntil[k]||0))return;
+  if(mp<sk.mp){addChat('Σύστημα','Δεν έχεις αρκετό MP!');return;}
+  mp-=sk.mp;cdUntil[k]=now+sk.cd;sk.fn();updateHud();
+}
+function updateSkillCds(now){
+  for(const k in SKILLS){const sk=SKILLS[k],el=$(sk.el);if(!el)continue;
+    const left=Math.max(0,(cdUntil[k]||0)-now);
+    el.querySelector('.cd').style.setProperty('--cd',(left/sk.cd).toFixed(3));}
+}
+$('skAtk').onclick=()=>useSkill('atk');
+$('sk1').onclick=()=>useSkill('s1');
+$('sk2').onclick=()=>useSkill('s2');
+$('skHeal').onclick=()=>useSkill('heal');
+$('skPot').onclick=()=>useSkill('pot');
 // Virtual joystick (touch + mouse)
 (function(){
   const joy=$('joy'),stick=$('stick');let active=false;
@@ -282,26 +507,84 @@ $('tMount').onclick=()=>socket.emit('toggleMount');
     const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
     let dx=e.clientX-cx,dy=e.clientY-cy;const d=Math.hypot(dx,dy),max=r.width/2-8;
     if(d>max){dx*=max/d;dy*=max/d;}
-    stick.style.left=(36+dx*0.62)+'px';stick.style.top=(36+dy*0.62)+'px';
+    const sc=(joy.clientWidth-stick.clientWidth)/2;stick.style.left=(sc+dx*0.62)+'px';stick.style.top=(sc+dy*0.62)+'px';
     joyVec={x:dx/max,y:dy/max};
     if(Math.hypot(joyVec.x,joyVec.y)<0.18)joyVec={x:0,y:0};
   }
-  function end(){active=false;joyVec={x:0,y:0};stick.style.left='36px';stick.style.top='36px';}
+  function end(){active=false;joyVec={x:0,y:0};const sc=(joy.clientWidth-stick.clientWidth)/2;stick.style.left=sc+'px';stick.style.top=sc+'px';}
   joy.addEventListener('pointerdown',e=>{active=true;joy.setPointerCapture(e.pointerId);set(e);});
   joy.addEventListener('pointermove',e=>{if(active)set(e);});
   joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end);
 })();
+
+// ---------- Camera: close follow view (~520x300 world units) ----------
+const cam={x:150,y:250};
+let viewScale=1,viewW=520,viewH=300,dpr=1;
+function resize(){
+  const stage=$('stage'),w=stage.clientWidth||innerWidth,h=stage.clientHeight||innerHeight;
+  dpr=Math.min(2,devicePixelRatio||1);
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+  viewScale=(w>=h?h/300:w/470);           // CSS px per world unit
+  viewW=w/viewScale;viewH=h/viewScale;
+}
+addEventListener('resize',resize);resize();
+function camClamp(){
+  cam.x=viewW>=1000?500:Math.max(viewW/2,Math.min(1000-viewW/2,cam.x));
+  cam.y=viewH>=500?250:Math.max(viewH/2,Math.min(500-viewH/2,cam.y));
+}
+function screenToWorld(clientX,clientY){
+  const r=cv.getBoundingClientRect();
+  return{x:cam.x-viewW/2+(clientX-r.left)/viewScale,
+         y:cam.y-viewH/2+(clientY-r.top)/viewScale};
+}
+// tap / click: move marker, or target+attack monster/player/castle/NPC
+let moveTarget=null,autoAtk=false,markerFx=null;
+cv.addEventListener('pointerdown',e=>{
+  if(!me)return;
+  const w=screenToWorld(e.clientX,e.clientY);
+  const inD=me.zone==='dungeon';
+  let best=null,bd=64;
+  const consider=(obj,kind)=>{if(!obj)return;const d=Math.hypot(obj.x-w.x,obj.y-30-w.y);
+    if(d<bd){bd=d;best={obj,kind};}};
+  (inD?[...dungeonMonsters,dungeonBoss]:[...monsters,boss])
+    .forEach(m=>{if(m&&m.alive)consider(m,'monster');});
+  Object.values(players).forEach(p=>{if(p.id!==myId&&p.zone===me.zone)consider(p,'player');});
+  if(!inD){consider(castle,'castle');
+    if(Math.hypot(150-w.x,150-w.y)<70){moveTarget={x:150,y:190};autoAtk=false;
+      markerFx={x:150,y:190,t0:performance.now()};toggleShop();return;}}
+  if(best){
+    target={kind:best.kind,id:best.kind==='castle'?'CASTLE':best.obj.id};
+    const range=(RANGE[me.class]||60)+25+(best.kind==='castle'?170:0);
+    if(Math.hypot(best.obj.x-me.x,best.obj.y-me.y)<=range){useSkill('atk');autoAtk=false;moveTarget=null;}
+    else{moveTarget={x:best.obj.x,y:best.obj.y};autoAtk=true;}
+    markerFx={x:best.obj.x,y:best.obj.y,t0:performance.now()};
+  }else{
+    target=null;autoAtk=false;
+    moveTarget={x:Math.max(20,Math.min(980,w.x)),y:Math.max(20,Math.min(480,w.y))};
+    markerFx={x:moveTarget.x,y:moveTarget.y,t0:performance.now()};
+  }
+});
 
 // ---------- Movement (local prediction, server clamps speed) ----------
 let lastT=performance.now(),lastSend=0;
 function stepMovement(now){
   const dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
   if(!me)return;
+  mp=Math.min(maxMp(),mp+dt*9);
   let dx=joyVec.x,dy=joyVec.y;
   if(keys['a']||keys['arrowleft'])dx-=1;
   if(keys['d']||keys['arrowright'])dx+=1;
   if(keys['w']||keys['arrowup'])dy-=1;
   if(keys['s']||keys['arrowdown'])dy+=1;
+  if(Math.hypot(dx,dy)>0.01){moveTarget=null;autoAtk=false;}
+  else if(moveTarget){
+    const t=autoAtk?targetObj():null;
+    if(t){moveTarget={x:t.x,y:t.y};
+      const range=(RANGE[me.class]||60)+18+(target&&target.kind==='castle'?160:0);
+      if(Math.hypot(t.x-me.x,t.y-me.y)<=range){moveTarget=null;autoAtk=false;useSkill('atk');}}
+    if(moveTarget){const ddx=moveTarget.x-me.x,ddy=moveTarget.y-me.y,dd=Math.hypot(ddx,ddy);
+      if(dd<7)moveTarget=null;else{dx=ddx/dd;dy=ddy/dd;}}
+  }
   const len=Math.hypot(dx,dy);
   const a=anim[myId];
   if(len>0.01){
@@ -312,15 +595,16 @@ function stepMovement(now){
     if(a){a.dir=dx<-0.1?-1:(dx>0.1?1:a.dir);a.moving=true;}
     if(now-lastSend>50){lastSend=now;socket.emit('move',{x:me.x,y:me.y});}
   }else if(a)a.moving=false;
-  // shop visibility follows NPC proximity
-  if(Math.hypot(me.x-150,me.y-150)>170&&$('shop').style.display==='block')$('shop').style.display='none';
+  cam.x+=(me.x-cam.x)*Math.min(1,dt*7);
+  cam.y+=(me.y-cam.y)*Math.min(1,dt*7);
+  camClamp();
 }
 
 // ---------- Drawing: detailed ground (pre-rendered), no emoji entities ----------
 function rng(seed){return()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};}
 function makeGround(dungeon){
-  const c=document.createElement('canvas');c.width=1000;c.height=500;
-  const g=c.getContext('2d'),r=rng(dungeon?777:4242);
+  const c=document.createElement('canvas');c.width=2000;c.height=1000;
+  const g=c.getContext('2d');g.scale(2,2);const r=rng(dungeon?777:4242);
   if(dungeon){
     g.fillStyle='#23202b';g.fillRect(0,0,1000,500);
     for(let y=0;y<500;y+=42)for(let x=0;x<1000;x+=58){
@@ -348,12 +632,23 @@ function makeGround(dungeon){
     g.beginPath();g.moveTo(280,260);g.quadraticCurveTo(420,360,500,450);g.stroke();
     for(let i=0;i<300;i++){g.fillStyle='rgba(90,70,45,.6)';
       g.beginPath();g.arc(280+r()*560,120+r()*340,1+r()*3,0,7);g.fill();}
-    // stone city floor (safe zone x<300)
-    for(let y=0;y<500;y+=40)for(let x=0;x<300;x+=50){
-      const v=118+r()*34;g.fillStyle='rgb('+v+','+(v-4)+','+(v-16)+')';
-      g.fillRect(x+2,y+2,46,36);
-      g.fillStyle='rgba(255,255,255,.13)';g.fillRect(x+2,y+2,46,4);
-      g.fillStyle='rgba(0,0,0,.18)';g.fillRect(x+2,y+34,46,4);}
+    // isometric diamond-stone town plaza (safe zone x<300)
+    g.fillStyle='#7d7468';g.fillRect(0,0,300,500);
+    const TW=52,TH=26;
+    for(let row=-1;row<500/TH+1;row++)for(let col=-1;col<300/TW+1;col++){
+      const cx=col*TW+(row%2?TW/2:0),cy=row*TH;
+      const v=132+r()*40, warm=(row+col)%2===0;
+      g.fillStyle=warm?'rgb('+v+','+(v-12)+','+(v-38)+')':'rgb('+(v-16)+','+(v-14)+','+(v-6)+')';
+      g.beginPath();g.moveTo(cx,cy-TH/2);g.lineTo(cx+TW/2,cy);g.lineTo(cx,cy+TH/2);g.lineTo(cx-TW/2,cy);
+      g.closePath();g.fill();
+      g.strokeStyle='rgba(40,32,24,.55)';g.lineWidth=1.4;g.stroke();
+      g.fillStyle='rgba(255,255,255,.14)';g.beginPath();
+      g.moveTo(cx,cy-TH/2);g.lineTo(cx+TW/2,cy);g.lineTo(cx,cy);g.lineTo(cx-TW/2,cy);g.closePath();g.fill();}
+    // plaza medallion around fountain
+    g.strokeStyle='rgba(255,213,79,.65)';g.lineWidth=3;
+    g.beginPath();g.ellipse(150,300,86,43,0,0,7);g.stroke();
+    g.strokeStyle='rgba(120,40,40,.6)';g.lineWidth=7;
+    g.beginPath();g.ellipse(150,300,72,36,0,0,7);g.stroke();
     g.strokeStyle='#ffd54f';g.lineWidth=3;g.setLineDash([10,8]);
     g.beginPath();g.moveTo(300,0);g.lineTo(300,500);g.stroke();g.setLineDash([]);
     // flowers
@@ -460,6 +755,7 @@ function drawHero(p,now){
   const swing=moving?Math.sin(ph)*0.75:0;          // leg swing
   const bob=moving?Math.abs(Math.cos(ph))*2.4:Math.sin(now/700+p.x)*0.7;
   const atk=now-(a.attackT||0)<260?(now-a.attackT)/260:0;
+  ctx.save();ctx.translate(x,y);ctx.scale(1.32,1.32);ctx.translate(-x,-y);
   if(p.mounted)drawHorse(x,y,dir,ph,moving);
   const baseY=y-(p.mounted?26:0);
   // shadow
@@ -546,6 +842,7 @@ function drawHero(p,now){
   ctx.fillText(label,x,baseY-67-bob);
   ctx.shadowBlur=0;
   bar(x-24,baseY-62-bob,48,6,p.hp/p.maxHp,p.hp/p.maxHp>0.35?'#66bb6a':'#ef5350');
+  ctx.restore();
 }
 function drawWolf(x,y,dir,ph,moving,now){
   const s=moving?Math.sin(ph*1.4):0,bob=moving?Math.abs(Math.cos(ph*1.4))*2:0;
@@ -594,7 +891,7 @@ function drawMonster(m,now,big){
   a.lastX=m.x;a.lastY=m.y;a.rx+=(m.x-a.rx)*0.25;a.ry+=(m.y-a.ry)*0.25;
   const x=a.rx,y=a.ry,ph=a.phase,dir=a.dir;
   const name=m.name||'';
-  const scale=big?2.1:1;
+  const scale=big?2.5:1.28;
   ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x,y+3,20*scale,7*scale,0,0,7);ctx.fill();
   ctx.save();ctx.translate(x,y);ctx.scale(dir*scale,scale);
   const bob=Math.abs(Math.cos(ph))*2.2,sw=Math.sin(ph);
@@ -687,7 +984,7 @@ function drawHouse(x,y,w,h,roof){
   ctx.strokeStyle='#5d4037';ctx.strokeRect(x-w/2+9,y-h+13,14,14);ctx.strokeRect(x+w/2-23,y-h+13,14,14);
 }
 function drawMinimap(inDungeon){
-  const mm=$('minimap');if(!mm)return;const c=mm.getContext('2d');
+  const mm=$('minimap');if(!mm)return;const c=mm.getContext('2d');c.setTransform(2.24,0,0,2.24,0,0);
   c.clearRect(0,0,150,75);
   c.fillStyle=inDungeon?'#241238':'#2e5b2a';c.fillRect(0,0,150,75);
   if(!inDungeon){c.fillStyle='#8d7b68';c.fillRect(0,0,45,75); // safe city
@@ -698,8 +995,41 @@ function drawMinimap(inDungeon){
   const bb=inDungeon?dungeonBoss:boss;if(bb&&bb.alive)dot(bb.x,bb.y,'#ff1744',4);
   Object.values(players).forEach(p=>{if(me&&p.zone!==me.zone)return;
     dot(p.x,p.y,p.id===myId?'#ffffff':(me&&p.party&&p.party===me.party?'#00e5ff':'#ffd54f'),p.id===myId?3.5:2.6);});
+  c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=1;
+  c.strokeRect((cam.x-viewW/2)/1000*150,(cam.y-viewH/2)/500*75,viewW/1000*150,viewH/500*75);
   c.fillStyle='rgba(255,255,255,.85)';c.font='bold 8px Arial';c.textAlign='left';
   c.fillText(inDungeon?'DUNGEON':'AETHERIA',4,10);
+}
+function drawFountain(now){
+  const x=150,y=300;
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(x,y+14,64,20,0,0,7);ctx.fill();
+  ctx.fillStyle='#8d939c';ctx.beginPath();ctx.ellipse(x,y,62,30,0,0,7);ctx.fill();
+  ctx.fillStyle='#a7adb6';ctx.beginPath();ctx.ellipse(x,y-4,62,30,0,0,7);ctx.fill();
+  const wg=ctx.createRadialGradient(x,y-8,4,x,y-4,54);
+  wg.addColorStop(0,'#b3e5fc');wg.addColorStop(1,'#0277bd');
+  ctx.fillStyle=wg;ctx.beginPath();ctx.ellipse(x,y-5,52,24,0,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.6;
+  for(let i=0;i<3;i++){const rr=((now/26+i*17)%48);
+    ctx.globalAlpha=1-rr/52;ctx.beginPath();ctx.ellipse(x,y-5,rr,rr*0.46,0,0,7);ctx.stroke();}
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#7c828c';ctx.fillRect(x-7,y-44,14,40);
+  ctx.beginPath();ctx.ellipse(x,y-44,20,9,0,0,7);ctx.fill();
+  ctx.fillStyle='#4fc3f7';ctx.beginPath();ctx.ellipse(x,y-46,16,7,0,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(179,229,252,.9)';ctx.lineWidth=2.4;ctx.lineCap='round';
+  for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(x,y-58);
+    ctx.quadraticCurveTo(x+i*13,y-76-Math.sin(now/180+i)*3,x+i*22,y-30);ctx.stroke();}
+  ctx.fillStyle='#e1f5fe';ctx.beginPath();ctx.arc(x,y-60,4.5,0,7);ctx.fill();
+}
+function drawLamp(x,y,now){
+  ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(x,y+2,11,4,0,0,7);ctx.fill();
+  ctx.fillStyle='#37474f';ctx.fillRect(x-2,y-46,4,46);
+  const night=(gameTime>=18||gameTime<7);
+  if(night){const gr=ctx.createRadialGradient(x,y-54,2,x,y-54,52);
+    gr.addColorStop(0,'rgba(255,200,90,.55)');gr.addColorStop(1,'rgba(255,180,60,0)');
+    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y-54,52,0,7);ctx.fill();}
+  ctx.fillStyle=night?'#ffe082':'#b0bec5';
+  ctx.beginPath();ctx.arc(x,y-54,7,0,7);ctx.fill();
+  ctx.fillStyle='#263238';ctx.beginPath();ctx.moveTo(x-9,y-60);ctx.lineTo(x,y-70);ctx.lineTo(x+9,y-60);ctx.closePath();ctx.fill();
 }
 function drawNPC(now){
   const x=150,y=150,bob=Math.sin(now/600)*1;
@@ -728,51 +1058,126 @@ function drawNPC(now){
 // ---------- Main loop ----------
 let rainDrops=[];for(let i=0;i<130;i++)rainDrops.push({x:Math.random()*1000,y:Math.random()*500,s:9+Math.random()*8});
 let stars=[];for(let i=0;i<110;i++)stars.push({x:Math.random()*1000,y:Math.random()*300,r:Math.random()*1.7+0.4});
+function updateTargetFrame(){
+  const t=me?targetObj():null,fr=$('targetFrame');
+  if(!t){fr.style.display='none';return;}
+  fr.style.display='block';
+  $('targetName').textContent=(target.kind==='player'?'⚔️ ':'🎯 ')+t.name+
+    (t.level?' · Επ. '+t.level:'')+((t.enchant||0)>0?' +'+t.enchant:'');
+  const pct=Math.max(0,Math.min(100,100*t.hp/(t.maxHp||1)));
+  $('targetHpFill').style.width=pct+'%';
+  $('targetHpTxt').textContent=Math.max(0,Math.round(t.hp))+' / '+t.maxHp;
+}
 function draw(now){
   stepMovement(now);
   const inDungeon=me&&me.zone==='dungeon';
-  ctx.drawImage(inDungeon?groundDungeon:groundWorld,0,0);
-  if(!inDungeon){TREES.slice().sort((a,b)=>a.y-b.y).forEach(t=>drawTree(t.x,t.y,t.s));
-    drawHouse(70,330,86,64,'#b03a2e');drawHouse(215,395,76,58,'#6a4c93');drawHouse(90,455,70,52,'#2e6f8e');
-    drawCastle(now);drawDungeonDoor(now);drawNPC(now);}
-  else drawTorches(now);
+  // camera transform: world units -> screen
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle=inDungeon?'#14101f':'#24401f';ctx.fillRect(0,0,cv.width,cv.height);
+  const sc=viewScale*dpr;
+  ctx.setTransform(sc,0,0,sc,(cv.width/2-cam.x*sc),(cv.height/2-cam.y*sc));
+  const vx=cam.x-viewW/2-90,vx2=cam.x+viewW/2+90,vy=cam.y-viewH/2-130,vy2=cam.y+viewH/2+60;
+  const vis=(x,y)=>x>vx&&x<vx2&&y>vy&&y<vy2;
+  ctx.drawImage(inDungeon?groundDungeon:groundWorld,0,0,1000,500);
+  // move marker
+  if(markerFx&&now-markerFx.t0<1400){
+    const k=(now-markerFx.t0)/1400,r=8+Math.sin(now/90)*3;
+    ctx.strokeStyle='rgba(255,213,79,'+(1-k*0.7)+')';ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.moveTo(markerFx.x,markerFx.y-r*0.55);ctx.lineTo(markerFx.x+r,markerFx.y);
+    ctx.lineTo(markerFx.x,markerFx.y+r*0.55);ctx.lineTo(markerFx.x-r,markerFx.y);ctx.closePath();ctx.stroke();
+    ctx.fillStyle='rgba(255,213,79,.9)';ctx.beginPath();
+    ctx.ellipse(markerFx.x,markerFx.y,3,1.8,0,0,7);ctx.fill();
+  }
+  // depth-sorted scene
   const ents=[];
+  if(!inDungeon){
+    TREES.forEach(t=>{if(vis(t.x,t.y))ents.push({y:t.y,f:()=>drawTree(t.x,t.y,t.s*1.25)});});
+    [[70,330,96,72,'#b03a2e'],[222,400,84,64,'#6a4c93'],[88,462,78,58,'#2e6f8e'],[238,120,80,60,'#8e5b2f']]
+      .forEach(([x,y,w,h,c])=>{if(vis(x,y))ents.push({y,f:()=>drawHouse(x,y,w,h,c)});});
+    if(vis(150,300))ents.push({y:316,f:()=>drawFountain(now)});
+    [[36,180],[264,180],[36,420],[264,420],[330,300]].forEach(([x,y])=>{
+      if(vis(x,y))ents.push({y,f:()=>drawLamp(x,y,now)});});
+    if(castle&&vis(castle.x,castle.y))ents.push({y:castle.y+40,f:()=>drawCastle(now)});
+    if(vis(500,450))ents.push({y:466,f:()=>drawDungeonDoor(now)});
+    if(vis(150,150))ents.push({y:168,f:()=>drawNPC(now)});
+  }else drawTorches(now);
   const mList=inDungeon?dungeonMonsters:monsters;
-  mList.forEach(m=>ents.push({y:m.y,f:()=>drawMonster(m,now,false)}));
+  mList.forEach(m=>{if(m.alive&&vis(m.x,m.y))ents.push({y:m.y,f:()=>drawMonster(m,now,false)});});
   const b=inDungeon?dungeonBoss:boss;
-  if(b)ents.push({y:b.y,f:()=>drawMonster(b,now,true)});
+  if(b&&b.alive&&vis(b.x,b.y))ents.push({y:b.y,f:()=>drawMonster(b,now,true)});
   Object.values(players).forEach(p=>{
     if(me&&p.zone!==me.zone)return;
     if(p.id===myId&&me)ents.push({y:me.y,f:()=>drawHero(me,now)});
-    else ents.push({y:p.y,f:()=>drawHero(p,now)});});
+    else if(vis(p.x,p.y))ents.push({y:p.y,f:()=>drawHero(p,now)});});
   if(me&&!players[myId])ents.push({y:me.y,f:()=>drawHero(me,now)});
   ents.sort((a,b2)=>a.y-b2.y).forEach(e=>e.f());
-  // day / night
+  // target ring
+  const t=me?targetObj():null;
+  if(t){
+    const rr=(target.kind==='castle'?86:34)+Math.sin(now/160)*3;
+    ctx.strokeStyle='#ff5252';ctx.lineWidth=3;
+    ctx.beginPath();ctx.ellipse(t.x,t.y+4,rr,rr*0.42,0,0,7);ctx.stroke();
+    ctx.fillStyle='#ff5252';ctx.beginPath();
+    const by=t.y-(target.kind==='castle'?128:104)+Math.sin(now/200)*4;
+    ctx.moveTo(t.x-8,by);ctx.lineTo(t.x+8,by);ctx.lineTo(t.x,by+12);ctx.closePath();ctx.fill();
+  }
+  // floating hit numbers
+  for(let i=fx.length-1;i>=0;i--){const f=fx[i],k=(now-f.t0)/900;
+    if(k>=1){fx.splice(i,1);continue;}
+    ctx.globalAlpha=1-k;ctx.font='bold 19px Georgia';ctx.textAlign='center';
+    ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillText(f.text,f.x+1,f.y-k*42+1);
+    ctx.fillStyle=f.col;ctx.fillText(f.text,f.x,f.y-k*42);}
+  ctx.globalAlpha=1;
+  // day / night over visible view
   const night=(gameTime>=19||gameTime<6);
   const dusk=(gameTime===18||gameTime===6);
-  if(night&&!inDungeon){ctx.fillStyle='rgba(8,12,45,.46)';ctx.fillRect(0,0,1000,500);
-    ctx.fillStyle='#fff';stars.forEach(s=>{ctx.globalAlpha=0.5+Math.sin(now/500+s.x)*0.4;
-      ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();});ctx.globalAlpha=1;
-    ctx.fillStyle='#f5f3ce';ctx.beginPath();ctx.arc(920,56,24,0,7);ctx.fill();
-    ctx.fillStyle='rgba(8,12,45,.9)';ctx.beginPath();ctx.arc(908,48,21,0,7);ctx.fill();}
-  else if(dusk&&!inDungeon){ctx.fillStyle='rgba(255,120,40,.18)';ctx.fillRect(0,0,1000,500);}
-  if(inDungeon){ctx.fillStyle='rgba(5,0,18,.30)';ctx.fillRect(0,0,1000,500);}
-  // weather
+  if(night&&!inDungeon){ctx.fillStyle='rgba(8,12,45,.44)';
+    ctx.fillRect(cam.x-viewW/2,cam.y-viewH/2,viewW,viewH);
+    ctx.fillStyle='#fff';stars.forEach(st=>{const sx=cam.x-viewW/2+(st.x/1000)*viewW,
+      sy=cam.y-viewH/2+(st.y/500)*viewH*0.6;
+      ctx.globalAlpha=0.35+Math.abs(Math.sin(now/500+st.x))*0.5;
+      ctx.beginPath();ctx.arc(sx,sy,st.r,0,7);ctx.fill();});ctx.globalAlpha=1;}
+  else if(dusk&&!inDungeon){ctx.fillStyle='rgba(255,120,40,.16)';
+    ctx.fillRect(cam.x-viewW/2,cam.y-viewH/2,viewW,viewH);}
+  if(inDungeon){ctx.fillStyle='rgba(5,0,18,.26)';
+    ctx.fillRect(cam.x-viewW/2,cam.y-viewH/2,viewW,viewH);}
   if((weather==='rain'||weather==='storm')&&!inDungeon){
     ctx.strokeStyle=weather==='storm'?'rgba(180,205,255,.75)':'rgba(170,200,255,.55)';
-    ctx.lineWidth=1.4;ctx.beginPath();
-    rainDrops.forEach(d=>{d.y+=d.s;d.x+=2;if(d.y>500){d.y=-10;d.x=Math.random()*1000;}
-      ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-3,d.y+13);});
+    ctx.lineWidth=1.3;ctx.beginPath();
+    rainDrops.forEach(d=>{d.y+=d.s*0.55;d.x+=1.1;
+      if(d.y>viewH+14){d.y=-12;d.x=Math.random()*viewW;}
+      const rx=cam.x-viewW/2+d.x,ry=cam.y-viewH/2+d.y;
+      ctx.moveTo(rx,ry);ctx.lineTo(rx-3,ry+13);});
     ctx.stroke();
-    if(weather==='storm'&&Math.random()<0.006){ctx.fillStyle='rgba(255,255,230,.5)';ctx.fillRect(0,0,1000,500);}
+    if(weather==='storm'&&Math.random()<0.006){ctx.fillStyle='rgba(255,255,230,.45)';
+      ctx.fillRect(cam.x-viewW/2,cam.y-viewH/2,viewW,viewH);}
   }
+  ctx.setTransform(1,0,0,1,0,0);
   const wTxt=weather==='rain'?'🌧️ Βροχή':weather==='storm'?'⛈️ Καταιγίδα':'☀️ Καθαρός';
   const tTxt=(night?'🌙 Νύχτα':dusk?'🌇 Σούρουπο':'☀️ Μέρα')+' '+String(gameTime).padStart(2,'0')+':00 · '+wTxt+
     ' · 👥 '+Object.keys(players).length+' online'+(inDungeon?' · 🚪 Dungeon':'');
   if($('timeBox').textContent!==tTxt)$('timeBox').textContent=tTxt;
   drawMinimap(inDungeon);
+  updateTargetFrame();
+  updateSkillCds(now);
+  if(me&&(now%500<17))updateHud();
   requestAnimationFrame(draw);
 }
+// class previews on login cards (drawn heroes, animated idle)
+function drawPreviews(now){
+  document.querySelectorAll('.clsPreview').forEach(c=>{
+    const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+    const grd=g.createRadialGradient(52,52,6,52,60,58);
+    grd.addColorStop(0,'rgba(255,213,79,.35)');grd.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=grd;g.fillRect(0,0,c.width,c.height);
+    const mainCtx=ctx;ctx=g;
+    drawHero({id:'preview-'+c.dataset.cls,name:'',class:c.dataset.cls,x:52,y:104,
+      hp:100,maxHp:100,level:1,weapon:1,armor:2,enchant:4,color:'#ffd54f',guild:null,pet:false,mounted:false},now);
+    ctx=mainCtx;
+  });
+  if($('login').style.display!=='none')requestAnimationFrame(drawPreviews);
+}
+requestAnimationFrame(drawPreviews);
 requestAnimationFrame(draw);
 </script>
 </body>
