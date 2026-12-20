@@ -60,6 +60,9 @@ const hash = (pw) => crypto.createHash('sha256').update(String(pw)).digest('hex'
 
 // ---------- Helpers / validation ----------
 const CLASSES = ['Fighter', 'Mage', 'Archer'];
+const RACES = { human:{dmg:0,hp:0,speed:1,heal:1}, elf:{dmg:0,hp:-20,speed:1.15,heal:1.3},
+  darkelf:{dmg:6,hp:-10,speed:1.05,heal:1}, orc:{dmg:5,hp:60,speed:0.88,heal:0.9} };
+const raceOf = r => RACES[r] ? r : 'human';
 const COLORS = ['#ffd54f', '#4fc3f7', '#ef5350', '#81c784', '#ba68c8', '#ffb74d', '#ffffff', '#90a4ae'];
 const clean = (s, max) => String(s == null ? '' : s).replace(/[<>"'`]/g, '').trim().slice(0, max);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(+v) ? +v : a));
@@ -105,7 +108,7 @@ const BASE_DMG = { Fighter: 20, Mage: 30, Archer: 18 };
 const RANGE = { Fighter: 60, Mage: 150, Archer: 180 };
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, class: p.class, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp,
+  return { id: p.id, name: p.name, class: p.class, race: raceOf(p.race), x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp,
     level: p.level, xp: p.xp, xpNext: xpForLevel(p.level), sp: p.sp || 0, gold: p.gold, guild: p.guild, color: p.color,
     weapon: p.weapon, armor: p.armor, pet: p.pet, mount: p.mount, mounted: p.mounted,
     potions: p.potions, zone: p.zone, quest: p.quest, questKills: p.questKills,
@@ -148,7 +151,7 @@ function gainXp(p, m, socket) { // XP scaled by mob level vs player level; gold 
 }
 function partyMembers(partyId) {
   return (parties[partyId] || []).map(id => players[id]).filter(Boolean)
-    .map(m => ({ id: m.id, name: m.name, level: m.level, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, class: m.class }));
+    .map(m => ({ id: m.id, name: m.name, level: m.level, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, class: m.class, race: raceOf(m.race) }));
 }
 function emitPartyUpdate(partyId) {
   if (!partyId || !parties[partyId]) return;
@@ -158,7 +161,7 @@ function emitPartyUpdate(partyId) {
 async function savePlayer(p) {
   try {
     const user = await findUser(p.name) || { name: p.name };
-    Object.assign(user, { class: p.class, level: p.level, xp: p.xp, gold: p.gold, hp: p.hp,
+    Object.assign(user, { class: p.class, race: raceOf(p.race), level: p.level, xp: p.xp, gold: p.gold, hp: p.hp,
       maxHp: p.maxHp, weapon: p.weapon, armor: p.armor, pet: p.pet,
       mount: p.mount, enchant: p.enchant || 0, scrolls: p.scrolls || 0, sp: p.sp || 0,
       potions: p.potions, guild: p.guild, quest: p.quest, questKills: p.questKills,
@@ -186,6 +189,7 @@ io.on('connection', (socket) => {
       const name = clean(data.name, 16);
       const password = String(data.password || '').slice(0, 64);
       const cls = CLASSES.includes(data.class) ? data.class : 'Fighter';
+      const race = raceOf(data.race);
       const color = COLORS.includes(data.color) ? data.color : COLORS[0];
       if (!name || name.length < 2) return socket.emit('loginError', 'Βάλε όνομα (τουλάχιστον 2 γράμματα).');
       if (!password || password.length < 3) return socket.emit('loginError', 'Βάλε κωδικό (τουλάχιστον 3 χαρακτήρες).');
@@ -196,12 +200,13 @@ io.on('connection', (socket) => {
       if (user) {
         if (user.password !== hash(password)) return socket.emit('loginError', 'Λάθος κωδικός.');
       } else {
-        user = { name, password: hash(password), class: cls, level: 1, xp: 0, sp: 0, gold: 100,
-          hp: 200, maxHp: 200, weapon: 0, armor: 0, pet: false, mount: false, enchant: 0, scrolls: 1, potions: 3,
+        const startHp = 200 + RACES[race].hp;
+        user = { name, password: hash(password), class: cls, race, level: 1, xp: 0, sp: 0, gold: 100,
+          hp: startHp, maxHp: startHp, weapon: 0, armor: 0, pet: false, mount: false, enchant: 0, scrolls: 1, potions: 3,
           guild: null, quest: 0, questKills: 0, x: 150, y: 250, color };
         await saveUser(user);
       }
-      const p = { id: socket.id, name: user.name, class: user.class || cls, color: user.color || color,
+      const p = { id: socket.id, name: user.name, class: user.class || cls, race: raceOf(user.race || race), color: user.color || color,
         x: clamp(user.x ?? 150, 20, 980), y: clamp(user.y ?? 250, 20, 480),
         hp: user.hp > 0 ? user.hp : (user.maxHp || 200), maxHp: user.maxHp || 200,
         level: user.level || 1, xp: user.xp || 0, sp: user.sp || 0, gold: user.gold ?? 100,
@@ -222,7 +227,7 @@ io.on('connection', (socket) => {
     const nx = clamp(data.x, 20, 980), ny = clamp(data.y, 20, 480);
     // Server-authoritative speed limit (anti-teleport hack)
     const now = Date.now(), dt = Math.max(16, now - p.lastMove) / 1000;
-    const maxStep = (p.mounted ? 380 : 200) * dt + 12;
+    const maxStep = (p.mounted ? 380 : 200) * RACES[raceOf(p.race)].speed * dt + 12;
     const d = Math.hypot(nx - p.x, ny - p.y);
     if (d > maxStep && d > 0) { p.x += (nx - p.x) / d * maxStep; p.y += (ny - p.y) / d * maxStep; }
     else { p.x = nx; p.y = ny; }
@@ -289,7 +294,7 @@ io.on('connection', (socket) => {
 
   // Damage is computed/clamped SERVER-side; client dmg is never trusted.
   function serverDmg(p, skill) {
-    let dmg = (BASE_DMG[p.class] || 20) + (p.weapon || 0) * 5 + (p.enchant || 0) * 5 + p.level * 2;
+    let dmg = (BASE_DMG[p.class] || 20) + RACES[raceOf(p.race)].dmg + (p.weapon || 0) * 5 + (p.enchant || 0) * 5 + p.level * 2;
     if (skill === 2) dmg *= 2;
     return clamp(Math.round(dmg * (0.9 + Math.random() * 0.2)), 1, 500);
   }
@@ -341,7 +346,7 @@ io.on('connection', (socket) => {
 
   socket.on('heal', () => {
     const p = players[socket.id]; if (!p) return;
-    p.hp = Math.min(p.maxHp, p.hp + 40 + p.level * 5); broadcastPlayers();
+    p.hp = Math.min(p.maxHp, p.hp + Math.round((40 + p.level * 5) * RACES[raceOf(p.race)].heal)); broadcastPlayers();
   });
   socket.on('usePotion', () => {
     const p = players[socket.id]; if (!p) return;
