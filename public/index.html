@@ -16,7 +16,9 @@ h1{font-size:20px;margin:4px 0;text-align:center;color:#ffd54f}
 #playBtn{background:#2e7d32;border-color:#81c784;width:100%;font-size:18px;font-weight:700}
 #err{color:#ef9a9a;min-height:20px}
 #game{display:none}
-#stage{position:relative;width:100%;aspect-ratio:2/1;background:#000;border-radius:10px;overflow:hidden}
+#stage{position:relative;width:min(100%,calc((100dvh - 46px)*2));aspect-ratio:2/1;background:#000;border-radius:10px;overflow:hidden;margin:0 auto}
+@media(orientation:landscape) and (max-height:520px){h1{display:none}#wrap{padding:2px;max-width:none}
+#stage{width:min(100vw,calc(100dvh*2));border-radius:0}}
 canvas{width:100%;height:100%;display:block}
 #hud{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:9px;font-size:13px;line-height:1.45;pointer-events:none}
 #timeBox{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:9px;font-size:13px;pointer-events:none}
@@ -31,6 +33,8 @@ canvas{width:100%;height:100%;display:block}
 #chatInput{width:100%}
 table{border-collapse:collapse}td,th{padding:4px 10px;border-bottom:1px solid #3c4c78;text-align:left}
 #shop{display:none;border-color:#ffd54f}
+#partyBox{display:none;border-color:#4fc3f7}
+#enchantFlash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .45s}
 .small{font-size:13px;color:#b9c4e4}
 @media(min-width:900px){#joy,#touchBtns{display:none}}
 </style>
@@ -54,7 +58,8 @@ table{border-collapse:collapse}td,th{padding:4px 10px;border-bottom:1px solid #3
 <div id="game">
   <div id="stage">
     <canvas id="cv" width="1000" height="500"></canvas>
-    <div id="hud"></div><div id="timeBox"></div>
+    <div id="hud"></div><div id="timeBox"></div><div id="enchantFlash"></div>
+    <canvas id="minimap" width="150" height="75" style="position:absolute;top:42px;right:6px;width:150px;height:75px;background:rgba(0,0,0,.55);border:2px solid rgba(255,213,79,.7);border-radius:9px;pointer-events:none"></canvas>
     <div id="joy"><div id="stick"></div></div>
     <div id="touchBtns">
       <button class="tbtn" id="tAtk">⚔️<br>Επίθ.</button>
@@ -75,6 +80,7 @@ table{border-collapse:collapse}td,th{padding:4px 10px;border-bottom:1px solid #3
     <button class="btn" data-buy="armor3">🛡️ Πανοπλία 3 — 500</button>
     <button class="btn" data-buy="pet">🐺 Λύκος — 300</button>
     <button class="btn" data-buy="mount">🐴 Άλογο — 400</button>
+    <button class="btn" data-buy="scroll">📜 Enchant Scroll — 150</button>
   </div>
   <div class="panel"><b>💬 Συνομιλία</b> <span class="small">(/g μήνυμα = μόνο guild)</span>
     <div id="chatLog"></div>
@@ -87,6 +93,16 @@ table{border-collapse:collapse}td,th{padding:4px 10px;border-bottom:1px solid #3
     <button class="btn" id="gLeave">Βγες</button>
     <button class="btn" id="rankBtn">🏆 Κατάταξη Top 10</button>
     <div id="ranking"></div>
+  </div>
+  <div class="panel"><b>👥 Party</b> <span class="small">(μοίρασμα XP +20% bonus κοντά)</span><br>
+    <input id="partyIn" maxlength="16" placeholder="Όνομα παίκτη">
+    <button class="btn" id="partyInviteBtn">📩 Κάλεσε σε Party</button>
+    <button class="btn" id="partyLeaveBtn">Βγες από Party</button>
+    <div id="partyList" class="small">Δεν είσαι σε party.</div>
+  </div>
+  <div class="panel"><b>✨ Enchant Όπλου</b> <span class="small" id="enchantInfo"></span><br>
+    <button class="btn" id="enchantBtn">✨ Enchant (1 Scroll)</button>
+    <span class="small">+0→+3 σίγουρο · μετά ρίσκο, αποτυχία = -1 (δεν σπάει) · κάθε + = +5 ζημιά</span>
   </div>
   <div class="panel"><b>🔑 Αλλαγή κωδικού</b><br>
     <input id="newPass" type="password" maxlength="64" placeholder="Νέος κωδικός">
@@ -163,15 +179,52 @@ $('gJoin').onclick=()=>socket.emit('joinGuild',{name:$('guildIn').value.trim()})
 $('gLeave').onclick=()=>socket.emit('leaveGuild');
 $('rankBtn').onclick=()=>socket.emit('getRanking');
 $('passBtn').onclick=()=>socket.emit('changePassword',{newPassword:$('newPass').value});
+$('partyInviteBtn').onclick=()=>{const n=$('partyIn').value.trim();
+  if(n)socket.emit('partyInvite',{targetName:n});};
+$('partyLeaveBtn').onclick=()=>socket.emit('partyLeave');
+$('enchantBtn').onclick=()=>socket.emit('enchant');
+socket.on('partyInvited',d=>{
+  if(confirm('👥 Ο/Η '+(d&&d.from||'')+' σε καλεί σε Party! Δέχεσαι;'))
+    socket.emit('partyAccept',{partyId:d.partyId});
+});
+socket.on('partyUpdate',d=>{
+  const box=$('partyList');box.textContent='';
+  const members=(d&&d.members)||[];
+  if(!members.length){box.textContent='Δεν είσαι σε party.';return;}
+  const title=document.createElement('b');
+  title.textContent='👥 Party ('+members.length+'): ';box.appendChild(title);
+  members.forEach(m=>{
+    const row=document.createElement('div');
+    row.textContent=m.name+' · Επίπεδο '+m.level+' · ❤️ '+m.hp+'/'+m.maxHp+' ';
+    const barWrap=document.createElement('span');
+    barWrap.style.cssText='display:inline-block;width:90px;height:9px;background:#333;border-radius:5px;vertical-align:middle;overflow:hidden';
+    const fill=document.createElement('span');
+    const pct=Math.max(0,Math.min(100,100*(m.hp/(m.maxHp||1))));
+    fill.style.cssText='display:block;height:100%;width:'+pct+'%;background:'+(pct>35?'#66bb6a':'#ef5350');
+    barWrap.appendChild(fill);row.appendChild(barWrap);box.appendChild(row);
+  });
+});
+let enchantFxUntil=0,enchantFxOk=true;
+socket.on('enchantResult',d=>{
+  enchantFxOk=!!(d&&d.success);enchantFxUntil=performance.now()+900;
+  const f=$('enchantFlash');
+  f.style.background=enchantFxOk
+    ?'radial-gradient(circle,rgba(255,215,0,.75),rgba(255,215,0,0) 70%)'
+    :'radial-gradient(circle,rgba(255,40,40,.7),rgba(255,40,40,0) 70%)';
+  f.style.opacity='1';setTimeout(()=>f.style.opacity='0',120);
+  addChat('Enchant',enchantFxOk?'✨ Το όπλο έγινε +'+d.enchant+'!':'💥 Απέτυχε, έπεσε στο +'+d.enchant);
+  if(me){me.enchant=d.enchant;if(d.scrolls!=null)me.scrolls=d.scrolls;updateHud();}
+});
 function updateHud(){
   if(!me)return;
   $('hud').textContent='';
   const lines=[me.name+' · Επίπεδο '+me.level+' ('+me.class+')',
     '❤️ '+Math.max(0,Math.round(me.hp))+'/'+me.maxHp+'  ⭐ XP '+me.xp+'/'+(me.level*100),
-    '🪙 '+me.gold+' χρυσά  🧪 x'+me.potions+'  🗡️ +'+me.weapon+'  🛡️ '+me.armor,
+    '🪙 '+me.gold+' χρυσά  🧪 x'+me.potions+'  🗡️ +'+me.weapon+' ✨+'+(me.enchant||0)+'  📜 x'+(me.scrolls||0)+'  🛡️ '+me.armor+'  ⚔️ '+getDmg(1),
     '📜 Αποστολή: σκότωσε 5 τέρατα ('+(me.questKills||0)+'/5)'+(me.guild?'  🏰 '+me.guild:'')];
   lines.forEach((s,i)=>{if(i)$('hud').appendChild(document.createElement('br'));
     $('hud').appendChild(document.createTextNode(s));});
+  $('enchantInfo').textContent='Όπλο +'+(me.enchant||0)+' · Scrolls: '+(me.scrolls||0);
 }
 
 // ---------- Input ----------
@@ -197,6 +250,10 @@ function toggleShop(){
   if(!near)addChat('Σύστημα','Πήγαινε κοντά στον έμπορο στην πόλη για μαγαζί.');
 }
 const RANGE={Fighter:60,Mage:150,Archer:180};
+const BASE_DMG={Fighter:20,Mage:30,Archer:18};
+function getDmg(skill){if(!me)return 0;
+  const b=(BASE_DMG[me.class]||20)+(me.weapon||0)*5+(me.enchant||0)*5+(me.level||1)*2;
+  return skill===2?b*2:b;}
 function attack(skill){
   if(!me)return;
   const a=anim[myId];if(a)a.attackT=performance.now();
@@ -468,13 +525,26 @@ function drawHero(p,now){
   if(atk>0){ctx.strokeStyle='rgba(255,240,180,'+(0.75-atk*0.7)+')';ctx.lineWidth=5;
     ctx.beginPath();ctx.arc(x+8,shY+8,30,-1.6+atk*2.6,-0.7+atk*2.6);ctx.stroke();}
   ctx.restore();
+  if(isMe&&performance.now()<enchantFxUntil){
+    const k=1-(enchantFxUntil-performance.now())/900;
+    ctx.strokeStyle=enchantFxOk?'rgba(255,215,0,'+(1-k)+')':'rgba(255,60,60,'+(1-k)+')';
+    ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,baseY-34,18+k*46,0,7);ctx.stroke();
+    for(let i=0;i<10;i++){const ang=i/10*6.28+k*2;
+      ctx.fillStyle=enchantFxOk?'#ffd700':'#ff5252';
+      ctx.beginPath();ctx.arc(x+Math.cos(ang)*(14+k*40),baseY-34+Math.sin(ang)*(14+k*40)-k*18,3,0,7);ctx.fill();}
+  }
   if(p.pet)drawWolf(x-dir*34,y+2,dir,ph,moving,now);
   // name / guild / level / HP
   ctx.textAlign='center';ctx.font='bold 12px Arial';
   ctx.fillStyle='rgba(0,0,0,.55)';
-  const label=(p.guild?'['+p.guild+'] ':'')+p.name+' · '+p.level;
+  const ench=p.enchant||0;
+  const label=(p.guild?'['+p.guild+'] ':'')+p.name+(ench>0?' +'+ench:'')+' · '+p.level;
   ctx.fillText(label,x+1,baseY-66-bob);
-  ctx.fillStyle=isMe?'#ffe082':'#ffffff';ctx.fillText(label,x,baseY-67-bob);
+  if(ench>=7){ctx.shadowColor='#ff1744';ctx.shadowBlur=14;}
+  else if(ench>=4){ctx.shadowColor='#00e5ff';ctx.shadowBlur=12;}
+  ctx.fillStyle=ench>=7?'#ff8a80':ench>=4?'#84ffff':(isMe?'#ffe082':'#ffffff');
+  ctx.fillText(label,x,baseY-67-bob);
+  ctx.shadowBlur=0;
   bar(x-24,baseY-62-bob,48,6,p.hp/p.maxHp,p.hp/p.maxHp>0.35?'#66bb6a':'#ef5350');
 }
 function drawWolf(x,y,dir,ph,moving,now){
@@ -599,6 +669,38 @@ function drawMonster(m,now,big){
   ctx.fillStyle=big?'#ffab91':'#ffcdd2';ctx.fillText(name,x,y-(big?151:67));
   bar(x-(big?55:24),y-(big?144:62),big?110:48,big?9:6,m.hp/m.maxHp,'#ef5350');
 }
+function drawHouse(x,y,w,h,roof){
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(x,y+3,w*0.62,7,0,0,7);ctx.fill();
+  const g=ctx.createLinearGradient(x-w/2,y-h,x+w/2,y-h);
+  g.addColorStop(0,'#d7ccc8');g.addColorStop(.5,'#efebe9');g.addColorStop(1,'#bcaaa4');
+  ctx.fillStyle=g;ctx.fillRect(x-w/2,y-h,w,h);
+  ctx.strokeStyle='rgba(90,70,50,.35)';ctx.lineWidth=1;
+  for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(x-w/2,y-h+i*h/4);ctx.lineTo(x+w/2,y-h+i*h/4);ctx.stroke();}
+  ctx.fillStyle=roof;ctx.beginPath();
+  ctx.moveTo(x-w/2-8,y-h);ctx.lineTo(x,y-h-30);ctx.lineTo(x+w/2+8,y-h);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();
+  ctx.moveTo(x,y-h-30);ctx.lineTo(x+w/2+8,y-h);ctx.lineTo(x,y-h);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#5d4037';ctx.fillRect(x-8,y-30,16,30);
+  ctx.fillStyle='#ffd54f';ctx.beginPath();ctx.arc(x+4,y-15,2,0,7);ctx.fill();
+  ctx.fillStyle=(gameTime>=19||gameTime<6)?'#ffe082':'#90caf9';
+  ctx.fillRect(x-w/2+9,y-h+13,14,14);ctx.fillRect(x+w/2-23,y-h+13,14,14);
+  ctx.strokeStyle='#5d4037';ctx.strokeRect(x-w/2+9,y-h+13,14,14);ctx.strokeRect(x+w/2-23,y-h+13,14,14);
+}
+function drawMinimap(inDungeon){
+  const mm=$('minimap');if(!mm)return;const c=mm.getContext('2d');
+  c.clearRect(0,0,150,75);
+  c.fillStyle=inDungeon?'#241238':'#2e5b2a';c.fillRect(0,0,150,75);
+  if(!inDungeon){c.fillStyle='#8d7b68';c.fillRect(0,0,45,75); // safe city
+    c.fillStyle='#ffd54f';c.fillRect(850/1000*150-3,110/500*75-3,6,6); // castle
+    c.fillStyle='#ba68c8';c.beginPath();c.arc(500/1000*150,450/500*75,3.5,0,7);c.fill();} // dungeon door
+  const dot=(x,y,col,r)=>{c.fillStyle=col;c.beginPath();c.arc(x/1000*150,y/500*75,r,0,7);c.fill();};
+  (inDungeon?dungeonMonsters:monsters).forEach(m=>{if(m.alive)dot(m.x,m.y,'#ef5350',2);});
+  const bb=inDungeon?dungeonBoss:boss;if(bb&&bb.alive)dot(bb.x,bb.y,'#ff1744',4);
+  Object.values(players).forEach(p=>{if(me&&p.zone!==me.zone)return;
+    dot(p.x,p.y,p.id===myId?'#ffffff':(me&&p.party&&p.party===me.party?'#00e5ff':'#ffd54f'),p.id===myId?3.5:2.6);});
+  c.fillStyle='rgba(255,255,255,.85)';c.font='bold 8px Arial';c.textAlign='left';
+  c.fillText(inDungeon?'DUNGEON':'AETHERIA',4,10);
+}
 function drawNPC(now){
   const x=150,y=150,bob=Math.sin(now/600)*1;
   ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(x,y+3,16,6,0,0,7);ctx.fill();
@@ -631,6 +733,7 @@ function draw(now){
   const inDungeon=me&&me.zone==='dungeon';
   ctx.drawImage(inDungeon?groundDungeon:groundWorld,0,0);
   if(!inDungeon){TREES.slice().sort((a,b)=>a.y-b.y).forEach(t=>drawTree(t.x,t.y,t.s));
+    drawHouse(70,330,86,64,'#b03a2e');drawHouse(215,395,76,58,'#6a4c93');drawHouse(90,455,70,52,'#2e6f8e');
     drawCastle(now);drawDungeonDoor(now);drawNPC(now);}
   else drawTorches(now);
   const ents=[];
@@ -667,6 +770,7 @@ function draw(now){
   const tTxt=(night?'🌙 Νύχτα':dusk?'🌇 Σούρουπο':'☀️ Μέρα')+' '+String(gameTime).padStart(2,'0')+':00 · '+wTxt+
     ' · 👥 '+Object.keys(players).length+' online'+(inDungeon?' · 🚪 Dungeon':'');
   if($('timeBox').textContent!==tTxt)$('timeBox').textContent=tTxt;
+  drawMinimap(inDungeon);
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
